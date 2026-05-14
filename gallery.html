@@ -1,0 +1,3142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WRL Virtual Gallery</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0d0e;
+      --panel: rgba(22, 24, 24, 0.9);
+      --panel-solid: #161818;
+      --line: rgba(255, 255, 255, 0.12);
+      --text: #f1f0ea;
+      --muted: #aaa69a;
+      --accent: #e7b451;
+      --accent-2: #58c6a5;
+      --danger: #f87171;
+      --ok: #58c6a5;
+      --shadow: 0 20px 60px rgba(0,0,0,.45);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(circle at top left, #172033 0, var(--bg) 48%, #05070a 100%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-columns: fit-content(460px) minmax(0, 1fr);
+    }
+
+    #app.panel-hidden {
+      grid-template-columns: 0 1fr;
+    }
+
+    aside {
+      z-index: 2;
+      width: max-content;
+      min-width: 320px;
+      max-width: min(460px, 48vw);
+      padding: 12px;
+      background: linear-gradient(180deg, rgba(17,18,18,.96), rgba(17,18,18,.86));
+      border-right: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      overflow: auto;
+    }
+
+    #app.panel-hidden aside {
+      width: 0;
+      padding: 0;
+      border: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    main {
+      position: relative;
+      min-width: 0;
+    }
+
+    #viewer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #viewer.filter-active {
+      filter: url(#displayFilter);
+    }
+
+    .filter-defs {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .section {
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid var(--line);
+    }
+
+    .dropzone {
+      display: grid;
+      place-items: center;
+      min-height: 54px;
+      padding: 8px 10px;
+      border: 1.5px dashed rgba(148, 163, 184, .55);
+      border-radius: 8px;
+      background: rgba(34, 33, 30, .58);
+      text-align: center;
+      transition: .18s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(231, 180, 81, .14);
+      transform: translateY(-1px);
+    }
+
+    input[type="file"] { display: none; }
+
+    button, .file-button, select, input[type="text"], input[type="search"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(38, 38, 35, .9);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      padding: 7px 9px;
+      outline: none;
+    }
+
+    button, .file-button {
+      cursor: pointer;
+      user-select: none;
+      text-align: center;
+      font-weight: 650;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    button:hover, .file-button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(231, 180, 81, .7);
+      background: rgba(231, 180, 81, .16);
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    button.active {
+      border-color: rgba(88, 198, 165, .7);
+      background: rgba(88, 198, 165, .18);
+      color: #e4fff7;
+    }
+
+    .primary {
+      border-color: rgba(231, 180, 81, .6);
+      background: linear-gradient(180deg, rgba(194,130,43,.96), rgba(138,88,35,.96));
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stack {
+      display: grid;
+      gap: 7px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .count-pill {
+      min-width: fit-content;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .scene-select {
+      height: 170px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(38, 38, 35, .9);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      overflow: auto;
+      outline: none;
+    }
+
+    .scene-select:focus {
+      border-color: rgba(231, 180, 81, .7);
+    }
+
+    .scene-select.disabled {
+      opacity: .45;
+      pointer-events: none;
+    }
+
+    .scene-option {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 25px;
+      padding: 5px 6px;
+      border-radius: 6px;
+      cursor: default;
+      user-select: none;
+    }
+
+    .scene-option[aria-selected="true"] {
+      background: rgba(88, 198, 165, .18);
+      color: #e4fff7;
+    }
+
+    .scene-option-file {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scene-option-size {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .scene-option[aria-selected="true"] .scene-option-size {
+      color: #bcf5e7;
+    }
+
+    .scene-empty {
+      padding: 7px 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .scene-actions {
+      display: grid;
+      grid-template-columns: 1fr 38px 38px;
+      gap: 7px;
+    }
+
+    .scene-preview {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: 8px;
+      min-height: 78px;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(8, 9, 10, .36);
+    }
+
+    .scene-preview img,
+    .scene-thumb-empty {
+      width: 72px;
+      aspect-ratio: 1;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(12, 13, 14, .7);
+    }
+
+    .scene-preview img {
+      display: block;
+      object-fit: cover;
+    }
+
+    .scene-thumb-empty {
+      display: grid;
+      place-items: center;
+      padding: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .scene-meta {
+      min-width: 0;
+      display: grid;
+      align-content: start;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .scene-meta strong,
+    .scene-meta span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scene-meta span {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .asset-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .asset-link {
+      display: inline-flex;
+      align-items: center;
+      width: auto;
+      min-height: 24px;
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--text);
+      font-size: 11px;
+      text-decoration: none;
+      background: rgba(255,255,255,.04);
+    }
+
+    button.asset-link {
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    .panel-toggle {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 4;
+      width: auto;
+      min-width: 94px;
+      background: rgba(20,20,18,.78);
+      box-shadow: 0 10px 30px rgba(0,0,0,.28);
+      backdrop-filter: blur(10px);
+    }
+
+    .image-viewer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: #070706;
+    }
+
+    .image-viewer img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .image-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 999px;
+      background: rgba(20,20,18,.78);
+      backdrop-filter: blur(10px);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toggle {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      padding: 4px 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .toggle input { accent-color: var(--accent); }
+
+    .profile-control,
+    .lighting-control,
+    .shadow-control,
+    .gamma-control,
+    .desaturation-control,
+    .contrast-control,
+    .sensitivity-control,
+    .fog-control {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr) 50px;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .profile-control {
+      grid-template-columns: 88px minmax(0, 1fr);
+    }
+
+    .lighting-control input,
+    .shadow-control input,
+    .gamma-control input,
+    .desaturation-control input,
+    .contrast-control input,
+    .sensitivity-control input,
+    .fog-control input {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .lighting-control output,
+    .shadow-control output,
+    .gamma-control output,
+    .desaturation-control output,
+    .contrast-control output,
+    .sensitivity-control output,
+    .fog-control output {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .stats {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px dashed rgba(255,255,255,.08);
+      padding-bottom: 6px;
+    }
+
+    .stat.file-stat {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .stat strong {
+      color: var(--text);
+      font-weight: 650;
+      text-align: right;
+    }
+
+    .stat.file-stat strong {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+      white-space: normal;
+    }
+
+    #status {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      height: 20px;
+      padding: 0 8px;
+      border-top: 1px solid #2b3140;
+      background: #4b5363;
+      color: #fbff00;
+      font-size: 12px;
+      font-family: "Courier New", ui-monospace, SFMono-Regular, Consolas, monospace;
+      line-height: 1;
+      text-shadow: 0 1px 0 #000;
+      pointer-events: none;
+    }
+
+    .status-busy {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    #statusText {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-center {
+      justify-self: center;
+      padding: 0 16px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .status-right {
+      justify-self: end;
+      display: flex;
+      gap: 42px;
+      white-space: nowrap;
+    }
+
+    #spinner {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      border: 2px solid rgba(251,255,0,.25);
+      border-top-color: #fbff00;
+      border-radius: 999px;
+      display: inline-block;
+      animation: spin .7s linear infinite;
+    }
+
+    #spinner.hidden { display: none; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hint {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(231, 180, 81, .08);
+      border: 1px solid rgba(231, 180, 81, .18);
+    }
+
+    .touch-controls {
+      position: absolute;
+      right: 18px;
+      bottom: 36px;
+      z-index: 3;
+      display: grid;
+      gap: 7px;
+      justify-items: end;
+      user-select: none;
+    }
+
+    .vertical-row,
+    .rotate-row,
+    .move-pad {
+      display: grid;
+      gap: 7px;
+    }
+
+    .vertical-row,
+    .rotate-row {
+      grid-template-columns: repeat(2, 44px);
+    }
+
+    .move-pad {
+      grid-template-columns: repeat(3, 44px);
+    }
+
+    .touch-button,
+    .touch-spacer {
+      width: 44px;
+      height: 44px;
+    }
+
+    .touch-button {
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border-radius: 8px;
+      background: rgba(21, 21, 19, .76);
+      box-shadow: 0 10px 30px rgba(0,0,0,.28);
+      font-size: 22px;
+      line-height: 1;
+      touch-action: manipulation;
+      backdrop-filter: blur(12px);
+    }
+
+    .touch-button:active {
+      transform: translateY(1px);
+      border-color: rgba(88, 198, 165, .72);
+      background: rgba(88, 198, 165, .2);
+    }
+
+    .danger { color: var(--danger); }
+    .ok { color: var(--ok); }
+
+    @media (max-width: 840px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      #app.panel-hidden { grid-template-columns: 1fr; grid-template-rows: 0 1fr; }
+      aside {
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        max-height: 42vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      #app.panel-hidden aside { max-height: 0; }
+      .row { grid-template-columns: 1fr; }
+      #status { bottom: 0; left: 0; max-width: none; }
+      .status-right { gap: 14px; }
+      .touch-controls { right: 12px; bottom: 30px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three.module.min.js",
+        "three/addons/": "./jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="panel-hidden">
+    <aside>
+      <h1>WRL Virtual Gallery</h1>
+      <p id="assetSummary">Scenes loading...</p>
+
+      <div class="section stack">
+        <div class="section-title">
+          <span>Scenes</span>
+          <span id="sceneCount" class="count-pill">0/0</span>
+        </div>
+        <input id="sceneSearch" type="search" placeholder="Filter scenes" autocomplete="off" />
+        <div id="sceneSelect" class="scene-select" role="listbox" tabindex="0" aria-label="Scene"></div>
+        <div class="scene-actions">
+          <button id="loadSceneBtn" class="primary" type="button">Load</button>
+          <button id="prevSceneBtn" type="button" title="Previous scene" aria-label="Previous scene">&#8593;</button>
+          <button id="nextSceneBtn" type="button" title="Next scene" aria-label="Next scene">&#8595;</button>
+        </div>
+        <button id="randomSceneBtn" type="button">Random scene</button>
+        <div class="scene-preview">
+          <img id="sceneThumb" class="hidden" alt="" loading="lazy" />
+          <div id="sceneThumbEmpty" class="scene-thumb-empty">No preview</div>
+          <div class="scene-meta">
+            <strong id="sceneName">No scene selected</strong>
+            <span id="sceneFileMeta">0 WRL, 0 PNG</span>
+            <div class="asset-links">
+              <a id="sceneWrlLink" class="asset-link hidden" href="#" target="_blank" rel="noreferrer">WRL</a>
+              <a id="scenePngLink" class="asset-link hidden" href="#" target="_blank" rel="noreferrer">PNG</a>
+              <button id="previewImageBtn" class="asset-link hidden" type="button">View image</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section stack">
+        <p><strong>Local file</strong></p>
+        <label id="dropzone" class="dropzone" for="fileInput">
+          <span>
+            <strong>Drop or choose .wrl</strong>
+          </span>
+        </label>
+        <input id="fileInput" type="file" accept=".wrl,.vrml,model/vrml,x-world/x-vrml,text/plain" />
+      </div>
+
+      <div class="section stack">
+        <p><strong>Camera</strong></p>
+        <div class="row">
+          <button id="fitBtn" disabled>Fit model</button>
+          <button id="viewpointBtn" disabled>VRML camera</button>
+        </div>
+        <div class="row">
+          <button id="resetBtn">Reset scene</button>
+          <button id="shotBtn" disabled>Screenshot</button>
+        </div>
+      </div>
+
+      <div class="section stack">
+        <p><strong>Display</strong></p>
+        <label class="profile-control">
+          <span>Profile</span>
+          <select id="displayProfileSelect" aria-label="Display profile"></select>
+        </label>
+        <label class="toggle"><input id="wireToggle" type="checkbox" /> Wireframe</label>
+        <label class="toggle"><input id="shadingToggle" type="checkbox" checked /> Shading</label>
+        <label class="toggle"><input id="shadeToggle" type="checkbox" /> Shaded only</label>
+        <label class="toggle"><input id="antialiasToggle" type="checkbox" checked /> Antialiasing</label>
+        <label class="toggle"><input id="shadowToggle" type="checkbox" checked /> Shadows</label>
+        <label class="shadow-control">
+          <span>Shadow quality</span>
+          <input id="shadowQualitySlider" type="range" min="0" max="4" step="1" value="2" aria-label="Shadow quality" />
+          <output id="shadowQualityValue" for="shadowQualitySlider">Nice</output>
+        </label>
+        <label class="lighting-control">
+          <span>Lighting</span>
+          <input id="lightingSlider" type="range" min="0" max="2.5" step="0.05" value="1" aria-label="Scene lighting" />
+          <output id="lightingValue" for="lightingSlider">1.00x</output>
+        </label>
+        <label class="gamma-control">
+          <span>Gamma</span>
+          <input id="gammaSlider" type="range" min="0.45" max="2.5" step="0.05" value="1.25" aria-label="Gamma" />
+          <output id="gammaValue" for="gammaSlider">1.25</output>
+        </label>
+        <label class="desaturation-control">
+          <span>Desaturate</span>
+          <input id="desaturationSlider" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Desaturation" />
+          <output id="desaturationValue" for="desaturationSlider">35%</output>
+        </label>
+        <label class="contrast-control">
+          <span>Contrast</span>
+          <input id="contrastSlider" type="range" min="0" max="2" step="0.05" value="1" aria-label="Contrast" />
+          <output id="contrastValue" for="contrastSlider">100%</output>
+        </label>
+        <label class="toggle"><input id="gridToggle" type="checkbox" checked /> Ground grid</label>
+        <label class="toggle"><input id="axesToggle" type="checkbox" /> Axes helper</label>
+        <label class="toggle"><input id="bgToggle" type="checkbox" checked /> Use VRML background color</label>
+        <label class="toggle"><input id="fogToggle" type="checkbox" checked /> Use VRML fog</label>
+        <label class="fog-control">
+          <span>Fog</span>
+          <input id="fogSlider" type="range" min="0" max="2" step="0.05" value="0.25" aria-label="VRML fog fade" />
+          <output id="fogValue" for="fogSlider">0.25x</output>
+        </label>
+        <label class="toggle"><input id="autoToggle" type="checkbox" /> Auto rotate</label>
+      </div>
+
+      <div class="section stack">
+        <p><strong>Movement</strong></p>
+        <label class="sensitivity-control">
+          <span>Sensitivity</span>
+          <input id="sensitivitySlider" type="range" min="-3" max="3" step="1" value="0" aria-label="Movement sensitivity" /> <output id="sensitivityValue" for="sensitivitySlider">1x</output>
+        </label>
+      </div>
+
+      <div class="section">
+        <p><strong>Model info</strong></p>
+        <div class="stats" id="stats">
+          <div class="stat file-stat"><span>File</span><strong>None loaded</strong></div>
+          <div class="stat"><span>Meshes</span><strong>—</strong></div>
+          <div class="stat"><span>Triangles</span><strong>—</strong></div>
+          <div class="stat"><span>Vertices</span><strong>—</strong></div>
+          <div class="stat"><span>Bounds</span><strong>—</strong></div>
+        </div>
+      </div>
+      <div class="Donations">
+	      <p><strong>Donations welcomed at <a href="https://ko-fi.com/unu2000">https://ko-fi.com/unu2000</a></strong></p>
+      </div>
+     </aside>
+
+    <main>
+      <svg class="filter-defs" aria-hidden="true" focusable="false">
+        <filter id="displayFilter" color-interpolation-filters="sRGB">
+          <feComponentTransfer result="gammaAdjusted">
+            <feFuncR id="gammaFuncR" type="gamma" amplitude="1" exponent="1" offset="0" />
+            <feFuncG id="gammaFuncG" type="gamma" amplitude="1" exponent="1" offset="0" />
+            <feFuncB id="gammaFuncB" type="gamma" amplitude="1" exponent="1" offset="0" />
+          </feComponentTransfer>
+          <feColorMatrix id="desaturationMatrix" in="gammaAdjusted" result="desaturated" type="saturate" values="1" />
+          <feComponentTransfer in="desaturated">
+            <feFuncR id="contrastFuncR" type="linear" slope="1" intercept="0" />
+            <feFuncG id="contrastFuncG" type="linear" slope="1" intercept="0" />
+            <feFuncB id="contrastFuncB" type="linear" slope="1" intercept="0" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
+      <canvas id="viewer"></canvas>
+      <button id="panelToggleBtn" class="panel-toggle" type="button" aria-expanded="false">Show panel</button>
+      <div id="status">
+        <span class="status-busy"><span id="spinner" class="hidden"></span><span id="statusText">Ready.</span></span>
+        <span id="hudCamera" class="status-center">POV camera</span>
+        <span class="status-right"><span id="hudDistance">DIST --</span><span id="hudXY">XY 0</span></span>
+      </div>
+      <div id="imageViewer" class="image-viewer hidden" aria-hidden="true">
+        <button id="closeImageBtn" class="image-close" type="button" aria-label="Close preview image">&#215;</button>
+        <img id="fullPreviewImage" alt="" />
+      </div>
+      <div class="touch-controls" aria-label="Movement controls">
+        <div class="vertical-row">
+          <button class="touch-button" type="button" data-key="k" aria-label="Move up" title="Move up (K)">&#8613;</button>
+          <button class="touch-button" type="button" data-key="j" aria-label="Move down" title="Move down (J)">&#8615;</button>
+        </div>
+        <div class="rotate-row">
+          <button class="touch-button" type="button" data-key="q" aria-label="Rotate left">&#8630;</button>
+          <button class="touch-button" type="button" data-key="e" aria-label="Rotate right">&#8631;</button>
+        </div>
+        <div class="move-pad">
+          <span class="touch-spacer" aria-hidden="true"></span>
+          <button class="touch-button" type="button" data-key="w" aria-label="Move forward">&#9650;</button>
+          <span class="touch-spacer" aria-hidden="true"></span>
+          <button class="touch-button" type="button" data-key="a" aria-label="Move left">&#9664;</button>
+          <button class="touch-button" type="button" data-key="s" aria-label="Move backward">&#9660;</button>
+          <button class="touch-button" type="button" data-key="d" aria-label="Move right">&#9654;</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { VRMLLoader } from 'three/addons/loaders/VRMLLoader.js';
+
+    // __ASSET_MANIFEST_START__
+    const ASSET_MANIFEST = {
+      wrl: [
+        '00012_ren.wrl'
+      ],
+      png: [
+        '00012_ren.png'
+      ]
+    };
+    // __ASSET_MANIFEST_END__
+    // __STATIC_FILE_SIZES_START__
+    const STATIC_FILE_SIZES = {
+      '00012_ren.wrl': 5133
+    };
+    // __STATIC_FILE_SIZES_END__
+    const KEYBOARD_ROTATION_DEGREES = 10;
+    const DEFAULT_CAMERA_FOV = 55;
+    const POV_RENDER_ASPECT_RATIO = 4 / 3;
+    const POV_VIEWPOINT_PULLBACK_STEPS = 2;
+    const POV_CONVERTER_SIGNATURE = 'Generated by Dark POV2WRL converter';
+    const IMPORTED_LIGHT_GROUP_NAME = 'Imported WRL lights';
+
+    function stemOf(fileName) {
+      return fileName.replace(/\.[^.]+$/, '');
+    }
+
+    function normalizeQuery(value) {
+      return String(value).toLowerCase().replace(/[_-]+/g, ' ').trim();
+    }
+
+    function labelFor(fileName) {
+      const stem = stemOf(fileName);
+      const match = stem.match(/^(\d{5})_?(.*)$/);
+      if (!match) return stem.replace(/_/g, ' ');
+      const [, number, rest] = match;
+      return rest ? `${number} - ${rest.replace(/_/g, ' ')}` : number;
+    }
+
+    function staticFileSizeFor(fileName) {
+      const bytes = Number(STATIC_FILE_SIZES[fileName]);
+      return Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
+    }
+
+    function formatFileSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return '—';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let size = bytes;
+      let unitIndex = 0;
+      while (size >= 1024 && unitIndex < units.length - 1) {
+        size /= 1024;
+        unitIndex += 1;
+      }
+      const digits = unitIndex === 0 || size >= 10 ? 0 : 1;
+      return `${size.toFixed(digits)} ${units[unitIndex]}`;
+    }
+
+    const pngByStem = new Map(ASSET_MANIFEST.png.map((name) => [stemOf(name), name]));
+    const pngNames = new Set(ASSET_MANIFEST.png);
+
+    function findPreviewFor(fileName) {
+      const stem = stemOf(fileName);
+      if (pngByStem.has(stem)) return pngByStem.get(stem);
+      const number = stem.match(/^(\d{5})/)?.[1];
+      if (!number) return '';
+      const renderName = `${number}_ren.png`;
+      if (pngNames.has(renderName)) return renderName;
+      return ASSET_MANIFEST.png.find((name) => name.startsWith(`${number}_`)) || '';
+    }
+
+    const scenes = ASSET_MANIFEST.wrl.map((fileName) => ({
+      fileName,
+      fileSize: staticFileSizeFor(fileName),
+      label: labelFor(fileName),
+      searchText: normalizeQuery(`${fileName} ${labelFor(fileName)}`),
+      preview: findPreviewFor(fileName)
+    }));
+    const scenesByName = new Map(scenes.map((sceneItem) => [sceneItem.fileName, sceneItem]));
+    const preferredDefaultScene = '00934_stylised_comic_trojan_horse.wrl';
+    const DEFAULT_SAMPLE_FILE = scenesByName.has(preferredDefaultScene)
+      ? preferredDefaultScene
+      : scenes.at(-1)?.fileName || '';
+
+    function sampleFileFromURL() {
+      const fileName = new URLSearchParams(window.location.search).get('file')?.trim() || '';
+      if (!fileName) return '';
+      if (!/\.(wrl|vrml)$/i.test(fileName)) {
+        console.warn(`Ignoring URL file parameter because it is not a WRL/VRML file: ${fileName}`);
+        return '';
+      }
+      return fileName;
+    }
+
+    const INITIAL_SAMPLE_FILE = sampleFileFromURL() || DEFAULT_SAMPLE_FILE;
+
+    const displayProfiles = {
+      pov: {
+        label: 'Nice Render',
+        toneMapping: THREE.NoToneMapping,
+        exposure: 1.0,
+        useViewerLights: true,
+        useCameraHeadlight: false,
+        preserveAtmosphereColor: false,
+        defaultGrid: false,
+        defaultPlainShade: false
+      },
+      bright: {
+        label: 'Bright',
+        toneMapping: THREE.ACESFilmicToneMapping,
+        exposure: 2.25,
+        useViewerLights: true,
+        useCameraHeadlight: true,
+        preserveAtmosphereColor: false,
+        defaultGrid: true,
+        defaultPlainShade: false
+      },
+      debug: {
+        label: 'Debug flat',
+        toneMapping: THREE.NoToneMapping,
+        exposure: 1.0,
+        useViewerLights: true,
+        useCameraHeadlight: false,
+        preserveAtmosphereColor: false,
+        defaultGrid: true,
+        defaultPlainShade: true
+      }
+    };
+    const SHADOW_QUALITY_PRESETS = [
+      { label: 'Off', mapSize: 0, radius: 0, opacity: 0, intensity: 0 },
+      { label: 'Fast', mapSize: 768, radius: 1.5, opacity: 0.22, intensity: 0.65 },
+      { label: 'Nice', mapSize: 1024, radius: 2.4, opacity: 0.28, intensity: 0.78 },
+      { label: 'High', mapSize: 1536, radius: 3.2, opacity: 0.31, intensity: 0.85 },
+      { label: 'Render', mapSize: 2048, radius: 4, opacity: 0.34, intensity: 0.9 }
+    ];
+    const SHADOW_KEY_POV_INTENSITY = 0.55;
+    const SHADOW_CAMERA_PADDING = 0.1;
+    const SHADOW_LIGHT_RECEIVER_TYPES = new Set([
+      'MeshLambertMaterial',
+      'MeshPhongMaterial',
+      'MeshPhysicalMaterial',
+      'MeshStandardMaterial',
+      'MeshToonMaterial'
+    ]);
+    let activeDisplayProfile = 'bright';
+
+    function currentDisplayProfile() {
+      return displayProfiles[activeDisplayProfile] || displayProfiles.bright;
+    }
+
+    function applyRendererProfile(targetRenderer) {
+      const profile = currentDisplayProfile();
+      targetRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      targetRenderer.toneMapping = profile.toneMapping;
+      targetRenderer.toneMappingExposure = profile.exposure;
+    }
+
+    let canvas = document.getElementById('viewer');
+    let renderer = createRenderer(canvas, true);
+
+    const scene = new THREE.Scene();
+    const defaultBackground = new THREE.Color(0x000000);
+    const freewrlBackground = new THREE.Color(0x000000);
+    const freewrlFogColor = new THREE.Color(0x333333);
+    const webSafeGraySteps = [0x00, 0x33, 0x66, 0x99, 0xcc, 0xff];
+    const povFogDensityScale = 0.68;
+    scene.background = defaultBackground;
+
+        const camera = new THREE.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.01, 10000);
+        camera.position.set(6, 4, 9);
+
+    function createRenderer(targetCanvas, antialias) {
+      const nextRenderer = new THREE.WebGLRenderer({
+        canvas: targetCanvas,
+        antialias,
+        preserveDrawingBuffer: true
+      });
+      nextRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      nextRenderer.shadowMap.enabled = true;
+      nextRenderer.shadowMap.type = THREE.PCFShadowMap;
+      nextRenderer.shadowMap.autoUpdate = false;
+      nextRenderer.shadowMap.needsUpdate = true;
+      applyRendererProfile(nextRenderer);
+      return nextRenderer;
+    }
+
+    function createControls(domElement) {
+      const nextControls = new OrbitControls(camera, domElement);
+      nextControls.enableDamping = true;
+      nextControls.dampingFactor = 0.08;
+      nextControls.rotateSpeed = 0.7;
+      nextControls.zoomSpeed = 0.8;
+      nextControls.panSpeed = 0.7;
+      nextControls.autoRotateSpeed = 0.6;
+      nextControls.screenSpacePanning = true;
+      return nextControls;
+    }
+
+    let controls = createControls(renderer.domElement);
+    controls.target.set(0, 0, 0);
+
+    const grid = new THREE.GridHelper(20, 20, 0x333333, 0x000000);
+    grid.material.opacity = 0.28;
+    grid.material.transparent = true;
+    grid.castShadow = false;
+    grid.receiveShadow = false;
+    scene.add(grid);
+
+    const axes = new THREE.AxesHelper(3);
+    axes.visible = false;
+    axes.castShadow = false;
+    axes.receiveShadow = false;
+    scene.add(axes);
+
+    const shadowCatcher = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.ShadowMaterial({
+        color: 0x000000,
+        opacity: SHADOW_QUALITY_PRESETS[2].opacity,
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    shadowCatcher.name = 'Ground shadow catcher';
+    shadowCatcher.rotation.x = -Math.PI / 2;
+    shadowCatcher.visible = false;
+    shadowCatcher.castShadow = false;
+    shadowCatcher.receiveShadow = true;
+    shadowCatcher.renderOrder = -1;
+    scene.add(shadowCatcher);
+
+    const ambient = new THREE.HemisphereLight(0xcccccc, 0x000000, 0.62);
+    scene.add(ambient);
+
+    const sceneFill = new THREE.AmbientLight(0x333333, 0.08);
+    scene.add(sceneFill);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(-4, 8, -6);
+    keyLight.name = 'Gallery shadow key';
+    keyLight.castShadow = false;
+    keyLight.shadow.autoUpdate = false;
+    keyLight.userData.shadowDirection = keyLight.position.clone().normalize();
+    keyLight.userData.fallbackShadowDirection = keyLight.userData.shadowDirection.clone();
+    scene.add(keyLight);
+    scene.add(keyLight.target);
+
+    const cameraHeadlight = new THREE.SpotLight(0xffffff, 1.75, 0, Math.PI / 5, 0.32, 0);
+    cameraHeadlight.position.copy(camera.position);
+    cameraHeadlight.castShadow = false;
+    scene.add(cameraHeadlight);
+    scene.add(cameraHeadlight.target);
+    const cameraDirection = new THREE.Vector3();
+    for (const light of [ambient, sceneFill, keyLight, cameraHeadlight]) {
+      light.userData.baseIntensity = light.intensity;
+    }
+
+    const loader = new VRMLLoader();
+    let model = null;
+    let modelMeta = null;
+    let savedMaterials = [];
+    let vrmlBackgroundMeshes = [];
+    let materialAssignments = [];
+    let plainMaterials = [];
+    let lastStats = null;
+    let loadSerial = 0;
+    let keyboardMoveScale = 1;
+        let movementSensitivity = 1;
+        const CAMERA_SLIDE_LERP = 0.22;
+        const CAMERA_SLIDE_EPSILON = 0.000001;
+        const pendingCameraSlide = new THREE.Vector3();
+        const CAMERA_TURN_EPSILON = 0.000001;
+        let pendingCameraTurn = 0;
+        let filteredScenes = scenes;
+        let selectedSceneIndex = -1;
+        let activeSceneName = '';
+        let activePOVViewpointFOV = null;
+
+    const app = document.getElementById('app');
+    const panelToggleBtn = document.getElementById('panelToggleBtn');
+    const statusText = document.getElementById('statusText');
+    const spinner = document.getElementById('spinner');
+    const hudCamera = document.getElementById('hudCamera');
+    const hudDistance = document.getElementById('hudDistance');
+    const hudXY = document.getElementById('hudXY');
+    const statsEl = document.getElementById('stats');
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('dropzone');
+    const assetSummary = document.getElementById('assetSummary');
+    const sceneSearch = document.getElementById('sceneSearch');
+    const sceneSelect = document.getElementById('sceneSelect');
+    sceneSelect.value = '';
+    const sceneCount = document.getElementById('sceneCount');
+    const loadSceneBtn = document.getElementById('loadSceneBtn');
+    const prevSceneBtn = document.getElementById('prevSceneBtn');
+    const nextSceneBtn = document.getElementById('nextSceneBtn');
+    const randomSceneBtn = document.getElementById('randomSceneBtn');
+    const sceneThumb = document.getElementById('sceneThumb');
+    const sceneThumbEmpty = document.getElementById('sceneThumbEmpty');
+    const sceneName = document.getElementById('sceneName');
+    const sceneFileMeta = document.getElementById('sceneFileMeta');
+    const sceneWrlLink = document.getElementById('sceneWrlLink');
+    const scenePngLink = document.getElementById('scenePngLink');
+    const previewImageBtn = document.getElementById('previewImageBtn');
+    const imageViewer = document.getElementById('imageViewer');
+    const closeImageBtn = document.getElementById('closeImageBtn');
+    const fullPreviewImage = document.getElementById('fullPreviewImage');
+    const fitBtn = document.getElementById('fitBtn');
+    const viewpointBtn = document.getElementById('viewpointBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const shotBtn = document.getElementById('shotBtn');
+    const displayProfileSelect = document.getElementById('displayProfileSelect');
+    const wireToggle = document.getElementById('wireToggle');
+    const shadingToggle = document.getElementById('shadingToggle');
+    const shadeToggle = document.getElementById('shadeToggle');
+    const antialiasToggle = document.getElementById('antialiasToggle');
+    const shadowToggle = document.getElementById('shadowToggle');
+    const shadowQualitySlider = document.getElementById('shadowQualitySlider');
+    const shadowQualityValue = document.getElementById('shadowQualityValue');
+    const lightingSlider = document.getElementById('lightingSlider');
+    const lightingValue = document.getElementById('lightingValue');
+    const gammaSlider = document.getElementById('gammaSlider');
+    const gammaValue = document.getElementById('gammaValue');
+    const desaturationSlider = document.getElementById('desaturationSlider');
+    const desaturationValue = document.getElementById('desaturationValue');
+    const contrastSlider = document.getElementById('contrastSlider');
+    const contrastValue = document.getElementById('contrastValue');
+    const gammaFuncs = [
+      document.getElementById('gammaFuncR'),
+      document.getElementById('gammaFuncG'),
+      document.getElementById('gammaFuncB')
+    ];
+    const desaturationMatrix = document.getElementById('desaturationMatrix');
+    const contrastFuncs = [
+      document.getElementById('contrastFuncR'),
+      document.getElementById('contrastFuncG'),
+      document.getElementById('contrastFuncB')
+    ];
+    const gridToggle = document.getElementById('gridToggle');
+    const axesToggle = document.getElementById('axesToggle');
+    const bgToggle = document.getElementById('bgToggle');
+    const fogToggle = document.getElementById('fogToggle');
+    const fogSlider = document.getElementById('fogSlider');
+    const fogValue = document.getElementById('fogValue');
+    const autoToggle = document.getElementById('autoToggle');
+    const sensitivitySlider = document.getElementById('sensitivitySlider');
+    const sensitivityValue = document.getElementById('sensitivityValue');
+    const touchButtons = document.querySelectorAll('.touch-button[data-key]');
+
+    function setStatus(message, busy = false, isError = false) {
+      statusText.textContent = message;
+      statusText.className = isError ? 'danger' : '';
+      spinner.classList.toggle('hidden', !busy);
+    }
+
+    function setHUDCamera(label = 'POV camera') {
+      hudCamera.textContent = label.trim() || 'POV camera';
+    }
+
+    let lightingScale = 1;
+
+    function currentLightingScale() {
+      const min = Number(lightingSlider.min) || 0;
+      const max = Number(lightingSlider.max) || 2.5;
+      return THREE.MathUtils.clamp(Number(lightingSlider.value) || 0, min, max);
+    }
+
+    function rememberLightIntensity(light, baseIntensity = light?.intensity) {
+      if (!light?.isLight) return;
+      const normalizedBase = Number.isFinite(baseIntensity) ? Math.max(0, baseIntensity) : 1;
+      light.userData.baseIntensity = normalizedBase;
+      light.intensity = normalizedBase * lightingScale;
+    }
+
+    function applyLightIntensityScale(root = scene) {
+      if (!root) return;
+      root.traverse((node) => {
+        if (!node.isLight) return;
+        if (!Number.isFinite(node.userData.baseIntensity)) {
+          node.userData.baseIntensity = Number.isFinite(node.intensity) ? Math.max(0, node.intensity) : 1;
+        }
+        node.intensity = node.userData.baseIntensity * lightingScale;
+      });
+    }
+
+    function updateLightingScale() {
+      lightingScale = currentLightingScale();
+      lightingValue.textContent = `${lightingScale.toFixed(2)}x`;
+      applyLightIntensityScale();
+      syncShadowLightState();
+    }
+
+    function currentGamma() {
+      const min = Number(gammaSlider.min) || 0.45;
+      const max = Number(gammaSlider.max) || 2.5;
+      return THREE.MathUtils.clamp(Number(gammaSlider.value) || 1, min, max);
+    }
+
+    function updateGamma() {
+      const gamma = currentGamma();
+      const exponent = 1 / gamma;
+      gammaValue.textContent = gamma.toFixed(2);
+      for (const func of gammaFuncs) {
+        func?.setAttribute('exponent', exponent.toFixed(4));
+      }
+      updateDisplayFilterState();
+    }
+
+    function currentDesaturation() {
+      const min = Number(desaturationSlider.min) || 0;
+      const max = Number(desaturationSlider.max) || 1;
+      return THREE.MathUtils.clamp(Number(desaturationSlider.value) || 0, min, max);
+    }
+
+    function updateDesaturation() {
+      const desaturation = currentDesaturation();
+      const saturation = 1 - desaturation;
+      desaturationValue.textContent = `${Math.round(desaturation * 100)}%`;
+      desaturationMatrix?.setAttribute('values', saturation.toFixed(4));
+      updateDisplayFilterState();
+    }
+
+    function currentContrast() {
+      const min = Number(contrastSlider.min) || 0;
+      const max = Number(contrastSlider.max) || 2;
+      return THREE.MathUtils.clamp(Number(contrastSlider.value) || 1, min, max);
+    }
+
+    function updateContrast() {
+      const contrast = currentContrast();
+      const intercept = (1 - contrast) / 2;
+      contrastValue.textContent = `${Math.round(contrast * 100)}%`;
+      for (const func of contrastFuncs) {
+        func?.setAttribute('slope', contrast.toFixed(4));
+        func?.setAttribute('intercept', intercept.toFixed(4));
+      }
+      updateDisplayFilterState();
+    }
+
+    function updateDisplayFilterState() {
+      const hasGamma = Math.abs(currentGamma() - 1) > 0.001;
+      const hasDesaturation = currentDesaturation() > 0.001;
+      const hasContrast = Math.abs(currentContrast() - 1) > 0.001;
+      canvas.classList.toggle('filter-active', hasGamma || hasDesaturation || hasContrast);
+    }
+
+    function currentShadowQualityLevel() {
+      const min = Number.isFinite(Number(shadowQualitySlider.min)) ? Number(shadowQualitySlider.min) : 0;
+      const max = Number.isFinite(Number(shadowQualitySlider.max)) ? Number(shadowQualitySlider.max) : SHADOW_QUALITY_PRESETS.length - 1;
+      const value = Number.isFinite(Number(shadowQualitySlider.value)) ? Number(shadowQualitySlider.value) : 2;
+      return Math.round(THREE.MathUtils.clamp(value, min, max));
+    }
+
+    function currentShadowPreset() {
+      return SHADOW_QUALITY_PRESETS[currentShadowQualityLevel()] || SHADOW_QUALITY_PRESETS[2];
+    }
+
+    function shadowControlsAllowShadows() {
+      return Boolean(shadowToggle.checked && currentShadowPreset().mapSize > 0);
+    }
+
+    function hasActiveShadows() {
+      return Boolean(model && shadowControlsAllowShadows());
+    }
+
+    function updateShadowQualityLabel() {
+      const preset = currentShadowPreset();
+      shadowQualityValue.textContent = shadowToggle.checked ? preset.label : 'Off';
+    }
+
+    function disposeShadowMap(light) {
+      const shadow = light?.shadow;
+      if (!shadow?.map) return;
+      shadow.map.depthTexture?.dispose?.();
+      shadow.map.depthTexture = null;
+      shadow.map.dispose?.();
+      shadow.map = null;
+    }
+
+    function markShadowMapDirty() {
+      if (!renderer?.shadowMap || !keyLight?.shadow) return;
+      renderer.shadowMap.needsUpdate = true;
+      keyLight.shadow.needsUpdate = true;
+    }
+
+    function syncShadowLightState() {
+      const active = hasActiveShadows();
+      const profile = currentDisplayProfile();
+      const baseIntensity = Number.isFinite(keyLight.userData.baseIntensity) ? keyLight.userData.baseIntensity : 1.35;
+      keyLight.castShadow = active;
+      keyLight.visible = profile.useViewerLights || active;
+      keyLight.intensity = (profile.useViewerLights ? baseIntensity : (active ? SHADOW_KEY_POV_INTENSITY : 0)) * lightingScale;
+      cameraHeadlight.castShadow = false;
+    }
+
+    function isShadowReceivingMaterial(material) {
+      if (!material) return false;
+      return Boolean(
+        material.isMeshLambertMaterial ||
+        material.isMeshPhongMaterial ||
+        material.isMeshPhysicalMaterial ||
+        material.isMeshStandardMaterial ||
+        material.isMeshToonMaterial ||
+        SHADOW_LIGHT_RECEIVER_TYPES.has(material.type)
+      );
+    }
+
+    function meshHasShadowReceivingMaterial(mesh) {
+      if (materialList(mesh.material).some(isShadowReceivingMaterial)) return true;
+      const assignment = materialAssignments.find((entry) => entry.node === mesh);
+      return Boolean(assignment && materialList(assignment.plain).some(isShadowReceivingMaterial));
+    }
+
+    function hasMeshShadowReceiver(root = model) {
+      if (!root) return false;
+      let hasReceiver = false;
+      const backgroundSet = new Set(vrmlBackgroundMeshes);
+      root.traverse((node) => {
+        if (hasReceiver || !node.isMesh || backgroundSet.has(node)) return;
+        hasReceiver = Boolean(node.receiveShadow && meshHasShadowReceivingMaterial(node));
+      });
+      return hasReceiver;
+    }
+
+    function applyShadowMeshFlags(root) {
+      if (!root) return;
+      const backgroundSet = new Set(vrmlBackgroundMeshes);
+      root.traverse((node) => {
+        if (node.isLight) {
+          node.castShadow = false;
+          return;
+        }
+        if (!node.isMesh) return;
+        const isBackground = backgroundSet.has(node);
+        node.castShadow = !isBackground;
+        node.receiveShadow = !isBackground && meshHasShadowReceivingMaterial(node);
+      });
+      markShadowMapDirty();
+    }
+
+    function fitShadowCatcher(bounds) {
+      const maxDim = Math.max(bounds.maxDim || 1, 0.001);
+      const planeSize = Math.max(bounds.size.x, bounds.size.z, maxDim * 0.8, 1) * 2.4;
+      const floorOffset = Math.max(maxDim * 0.001, 0.0001);
+      const useCatcher = hasActiveShadows() && !hasMeshShadowReceiver();
+      shadowCatcher.position.set(bounds.center.x, bounds.box.min.y - floorOffset, bounds.center.z);
+      shadowCatcher.scale.set(planeSize, planeSize, 1);
+      shadowCatcher.material.opacity = currentShadowPreset().opacity;
+      shadowCatcher.visible = useCatcher;
+      shadowCatcher.receiveShadow = useCatcher;
+      shadowCatcher.updateMatrixWorld(true);
+    }
+
+    function shadowDirectionFromLight(light, center) {
+      const position = new THREE.Vector3();
+      light.getWorldPosition(position);
+      if (light.isDirectionalLight || light.isSpotLight) {
+        const targetPosition = new THREE.Vector3();
+        light.target?.getWorldPosition(targetPosition);
+        if (position.distanceToSquared(targetPosition) > 1e-10) {
+          return position.sub(targetPosition).normalize();
+        }
+      }
+      if (position.distanceToSquared(center) > 1e-10) return position.sub(center).normalize();
+      return null;
+    }
+
+    function updateShadowDirectionFromImportedLights(bounds) {
+      const fallback = keyLight.userData.fallbackShadowDirection || keyLight.userData.shadowDirection;
+      let bestScore = 0;
+      let bestDirection = null;
+      scene.updateMatrixWorld(true);
+      scene.traverse((node) => {
+        if (!node.isLight || !node.userData.importedVRMLLight || node.isAmbientLight || node.isHemisphereLight || node.visible === false) return;
+        const direction = shadowDirectionFromLight(node, bounds.center);
+        if (!direction) return;
+        const baseIntensity = Number.isFinite(node.userData.baseIntensity) ? node.userData.baseIntensity : node.intensity;
+        const score = Math.max(0, baseIntensity || 0) * Math.max(colorLuma(node.color || new THREE.Color(1, 1, 1)), 0.05);
+        if (score <= bestScore) return;
+        bestScore = score;
+        bestDirection = direction;
+      });
+      keyLight.userData.shadowDirection.copy(bestDirection || fallback);
+    }
+
+    function shadowViewBounds(bounds, viewMatrix) {
+      const { box } = bounds;
+      const corners = [
+        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.max.z)
+      ];
+      const viewBounds = new THREE.Box3();
+      for (const corner of corners) viewBounds.expandByPoint(corner.applyMatrix4(viewMatrix));
+      return viewBounds;
+    }
+
+    function boundsFromBox(box) {
+      if (!box || box.isEmpty()) return null;
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      return { box, size, center, maxDim: Math.max(size.x, size.y, size.z) || 1 };
+    }
+
+    function getShadowBounds(root = model) {
+      if (!root) return null;
+      const backgroundSet = new Set(vrmlBackgroundMeshes);
+      const box = new THREE.Box3();
+      root.traverse((node) => {
+        if (!node.isMesh || backgroundSet.has(node) || (!node.castShadow && !node.receiveShadow)) return;
+        box.expandByObject(node);
+      });
+      return boundsFromBox(box);
+    }
+
+    function fitShadowLight(bounds) {
+      const preset = currentShadowPreset();
+      const maxDim = Math.max(bounds.maxDim || 1, 0.001);
+      updateShadowDirectionFromImportedLights(bounds);
+      const direction = keyLight.userData.shadowDirection.clone().normalize();
+      const lightDistance = Math.max(bounds.size.length() * 1.6, maxDim * 2.2, 10);
+      const shadowCamera = keyLight.shadow.camera;
+
+      keyLight.position.copy(bounds.center).addScaledVector(direction, lightDistance);
+      keyLight.target.position.copy(bounds.center);
+      keyLight.target.updateMatrixWorld(true);
+      keyLight.updateMatrixWorld(true);
+      shadowCamera.position.copy(keyLight.position);
+      shadowCamera.lookAt(keyLight.target.position);
+      shadowCamera.updateMatrixWorld(true);
+      shadowCamera.matrixWorldInverse.copy(shadowCamera.matrixWorld).invert();
+
+      const viewBounds = shadowViewBounds(bounds, shadowCamera.matrixWorldInverse);
+      const width = Math.max(viewBounds.max.x - viewBounds.min.x, 0.5);
+      const height = Math.max(viewBounds.max.y - viewBounds.min.y, 0.5);
+      const depth = Math.max(viewBounds.max.z - viewBounds.min.z, 0.5);
+      const padding = Math.max(Math.max(width, height) * SHADOW_CAMERA_PADDING, maxDim * 0.015, 0.05);
+      const depthPadding = Math.max(depth * SHADOW_CAMERA_PADDING, maxDim * 0.04, 0.1);
+
+      shadowCamera.left = viewBounds.min.x - padding;
+      shadowCamera.right = viewBounds.max.x + padding;
+      shadowCamera.top = viewBounds.max.y + padding;
+      shadowCamera.bottom = viewBounds.min.y - padding;
+      shadowCamera.near = Math.max(0.01, -viewBounds.max.z - depthPadding);
+      shadowCamera.far = Math.max(shadowCamera.near + 1, -viewBounds.min.z + depthPadding);
+      shadowCamera.updateProjectionMatrix();
+
+      if (keyLight.userData.shadowMapSize !== preset.mapSize) {
+        disposeShadowMap(keyLight);
+        keyLight.userData.shadowMapSize = preset.mapSize;
+      }
+      keyLight.shadow.mapSize.set(preset.mapSize, preset.mapSize);
+      keyLight.shadow.radius = preset.radius;
+      keyLight.shadow.bias = -THREE.MathUtils.clamp(maxDim * 0.00002, 0.00002, 0.003);
+      keyLight.shadow.normalBias = THREE.MathUtils.clamp(maxDim * 0.0015, 0.0005, 0.08);
+      keyLight.shadow.intensity = preset.intensity;
+    }
+
+    function fitShadowSystem(bounds = getBounds()) {
+      const shadowBounds = getShadowBounds() || bounds;
+      if (!hasActiveShadows() || !shadowBounds) {
+        renderer.shadowMap.enabled = false;
+        shadowCatcher.visible = false;
+        shadowCatcher.receiveShadow = false;
+        syncShadowLightState();
+        return;
+      }
+      renderer.shadowMap.enabled = true;
+      fitShadowCatcher(shadowBounds);
+      fitShadowLight(shadowBounds);
+      syncShadowLightState();
+      markShadowMapDirty();
+    }
+
+    function updateShadowSettings({ refit = true, refreshMap = true } = {}) {
+      updateShadowQualityLabel();
+      const active = hasActiveShadows();
+      const useCatcher = active && !hasMeshShadowReceiver();
+      renderer.shadowMap.enabled = active;
+      shadowCatcher.visible = useCatcher;
+      shadowCatcher.receiveShadow = useCatcher;
+      if (!active) {
+        syncShadowLightState();
+        return;
+      }
+      shadowCatcher.material.opacity = currentShadowPreset().opacity;
+      if (refit) fitShadowSystem();
+      else {
+        syncShadowLightState();
+        if (refreshMap) markShadowMapDirty();
+      }
+    }
+
+    function updateCameraHUD() {
+      const distance = camera.position.distanceTo(controls.target);
+      hudDistance.textContent = `DIST ${Number.isFinite(distance) ? distance.toFixed(2) : '--'}`;
+
+      const dx = camera.position.x - controls.target.x;
+      const dz = camera.position.z - controls.target.z;
+      const heading = THREE.MathUtils.radToDeg(Math.atan2(dx, dz));
+      const normalizedHeading = Math.round((heading + 360) % 360);
+      hudXY.textContent = `XY ${normalizedHeading}`;
+    }
+
+    function updateCameraHeadlight() {
+      if (!cameraHeadlight?.visible) return;
+      camera.getWorldDirection(cameraDirection);
+      cameraHeadlight.position.copy(camera.position);
+      cameraHeadlight.target.position.copy(camera.position).addScaledVector(cameraDirection, 10);
+      cameraHeadlight.target.updateMatrixWorld();
+    }
+
+    function applyLightProfile() {
+      const profile = currentDisplayProfile();
+      ambient.visible = profile.useViewerLights;
+      sceneFill.visible = profile.useViewerLights;
+      keyLight.visible = profile.useViewerLights;
+      cameraHeadlight.visible = profile.useCameraHeadlight;
+      cameraHeadlight.target.visible = profile.useCameraHeadlight;
+      updateCameraHeadlight();
+      applyLightIntensityScale();
+      syncShadowLightState();
+    }
+
+    function applyProfileDefaults(profile = currentDisplayProfile()) {
+      gridToggle.checked = profile.defaultGrid;
+      grid.visible = profile.defaultGrid;
+      shadeToggle.checked = profile.defaultPlainShade;
+      setPlainShaded(profile.defaultPlainShade);
+    }
+
+    function syncDisplayProfileControl() {
+      displayProfileSelect.value = activeDisplayProfile;
+    }
+
+    function setDisplayProfile(profileKey, options = {}) {
+      const {
+        applyDefaults = true,
+        refreshEnvironment = true,
+        announce = false
+      } = options;
+
+      activeDisplayProfile = displayProfiles[profileKey] ? profileKey : 'bright';
+      const profile = currentDisplayProfile();
+      applyRendererProfile(renderer);
+      applyLightProfile();
+      syncDisplayProfileControl();
+      if (applyDefaults) applyProfileDefaults(profile);
+      if (refreshEnvironment) updateEnvironment();
+      if (announce) setStatus(`Profile: ${profile.label}.`);
+    }
+
+    function populateDisplayProfileControl() {
+      const fragment = document.createDocumentFragment();
+      for (const [key, profile] of Object.entries(displayProfiles)) {
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = profile.label;
+        fragment.append(option);
+      }
+      displayProfileSelect.replaceChildren(fragment);
+      syncDisplayProfileControl();
+    }
+
+    function setPanelHidden(hidden) {
+      app.classList.toggle('panel-hidden', hidden);
+      panelToggleBtn.textContent = hidden ? 'Show panel' : 'Hide panel';
+      panelToggleBtn.setAttribute('aria-expanded', String(!hidden));
+      requestAnimationFrame(resize);
+    }
+
+    function setLoadingState(isLoading, activeSample = '') {
+      if (activeSample) activeSceneName = activeSample;
+      const hasSceneSelection = Boolean(getSelectedScene());
+      fileInput.disabled = isLoading;
+      sceneSearch.disabled = isLoading || scenes.length === 0;
+      setSceneListDisabled(isLoading || scenes.length === 0);
+      loadSceneBtn.disabled = isLoading || !hasSceneSelection;
+      prevSceneBtn.disabled = isLoading || filteredScenes.length === 0;
+      nextSceneBtn.disabled = isLoading || filteredScenes.length === 0;
+      randomSceneBtn.disabled = isLoading || filteredScenes.length === 0;
+      fitBtn.disabled = isLoading || !model;
+      viewpointBtn.disabled = isLoading || !modelMeta?.viewpoint;
+      shotBtn.disabled = isLoading || !model;
+      resetBtn.disabled = false;
+      renderSceneDetails(getSelectedScene());
+    }
+
+    function pretty(n) {
+      return Number.isFinite(n) ? Math.round(n).toLocaleString() : '—';
+    }
+
+    function fixed(n, digits = 2) {
+      return Number.isFinite(n) ? n.toFixed(digits).replace(/\.00$/, '') : '—';
+    }
+
+    function colorLuma(color) {
+      return color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
+    }
+
+    function grayscaleColor(color, floor = 0, ceiling = 1) {
+      const luma = THREE.MathUtils.clamp(colorLuma(color), floor, ceiling);
+      return new THREE.Color(luma, luma, luma);
+    }
+
+    function linearToSRGBChannel(value) {
+      const channel = THREE.MathUtils.clamp(value, 0, 1);
+      return channel <= 0.0031308
+        ? channel * 12.92
+        : 1.055 * Math.pow(channel, 1 / 2.4) - 0.055;
+    }
+
+    function freewrlBoostedColor(values, fallback, mix = 0.82) {
+      const color = values ? new THREE.Color(...values) : fallback.clone();
+      if (modelMeta?.povConverted && colorLuma(color) < 0.07) {
+        return color.lerp(fallback, mix);
+      }
+      return color;
+    }
+
+    function softGrayscaleAtmosphereColor(values, fallback, mix = 0.82, minStep = 0, maxStep = 5) {
+      const color = freewrlBoostedColor(values, fallback, mix);
+      const displayLuma = linearToSRGBChannel(colorLuma(color));
+      const stepIndex = THREE.MathUtils.clamp(Math.round(displayLuma * 5), minStep, maxStep);
+      const channel = webSafeGraySteps[stepIndex];
+      return new THREE.Color((channel << 16) | (channel << 8) | channel);
+    }
+
+    function atmosphereColor(values, fallback, options = {}) {
+      const {
+        mix = 0.82,
+        minStep = 0,
+        maxStep = 5,
+        preserve = currentDisplayProfile().preserveAtmosphereColor
+      } = options;
+
+      if (preserve) {
+        return values ? new THREE.Color(...values) : fallback;
+      }
+      return softGrayscaleAtmosphereColor(values, fallback, mix, minStep, maxStep);
+    }
+
+    function updateAssetSummary() {
+      assetSummary.textContent = `${pretty(scenes.length)} scenes, ${pretty(ASSET_MANIFEST.png.length)} PNG files`;
+    }
+
+    function getSelectedScene() {
+      return scenesByName.get(sceneSelect.value) || filteredScenes[selectedSceneIndex] || null;
+    }
+
+    function isSceneListDisabled() {
+      return sceneSelect.getAttribute('aria-disabled') === 'true';
+    }
+
+    function setSceneListDisabled(isDisabled) {
+      sceneSelect.classList.toggle('disabled', isDisabled);
+      sceneSelect.setAttribute('aria-disabled', String(isDisabled));
+      sceneSelect.tabIndex = isDisabled ? -1 : 0;
+    }
+
+    function sceneListTitle(sceneItem) {
+      const sizeText = formatFileSize(sceneItem?.fileSize);
+      return sizeText === '—' ? sceneItem.fileName : `${sceneItem.fileName} (${sizeText})`;
+    }
+
+    function syncSceneSelectionUI() {
+      let selectedOption = null;
+      const options = sceneSelect.querySelectorAll('.scene-option');
+      for (const option of options) {
+        const isSelected = option.dataset.fileName === sceneSelect.value;
+        option.setAttribute('aria-selected', String(isSelected));
+        option.tabIndex = -1;
+        if (isSelected) selectedOption = option;
+      }
+
+      if (selectedOption) {
+        sceneSelect.setAttribute('aria-activedescendant', selectedOption.id);
+        selectedOption.scrollIntoView({ block: 'nearest' });
+      } else {
+        sceneSelect.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function setSelectedScene(fileName, syncSelect = true) {
+      selectedSceneIndex = filteredScenes.findIndex((sceneItem) => sceneItem.fileName === fileName);
+      if (syncSelect) sceneSelect.value = selectedSceneIndex >= 0 ? fileName : '';
+      syncSceneSelectionUI();
+      renderSceneDetails(getSelectedScene());
+      setLoadingState(false);
+    }
+
+    function renderSceneOptions(preserveSelection = true, fallbackSelection = DEFAULT_SAMPLE_FILE) {
+      const previous = preserveSelection ? getSelectedScene()?.fileName : fallbackSelection;
+      const query = normalizeQuery(sceneSearch.value);
+      filteredScenes = query
+        ? scenes.filter((sceneItem) => sceneItem.searchText.includes(query))
+        : scenes;
+
+      const fragment = document.createDocumentFragment();
+      for (const [index, sceneItem] of filteredScenes.entries()) {
+        const option = document.createElement('div');
+        const fileName = document.createElement('span');
+        const fileSize = document.createElement('span');
+        option.id = `sceneOption${index}`;
+        option.className = 'scene-option';
+        option.dataset.fileName = sceneItem.fileName;
+        option.role = 'option';
+        option.setAttribute('aria-selected', 'false');
+        option.title = sceneListTitle(sceneItem);
+        fileName.className = 'scene-option-file';
+        fileName.textContent = sceneItem.fileName;
+        fileSize.className = 'scene-option-size';
+        fileSize.textContent = formatFileSize(sceneItem.fileSize);
+        option.append(fileName, fileSize);
+        fragment.append(option);
+      }
+      if (!filteredScenes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'scene-empty';
+        empty.textContent = 'No scenes found';
+        fragment.append(empty);
+      }
+      sceneSelect.replaceChildren(fragment);
+      sceneCount.textContent = `${pretty(filteredScenes.length)}/${pretty(scenes.length)}`;
+
+      const nextSelection = filteredScenes.find((sceneItem) => sceneItem.fileName === previous)?.fileName
+        || filteredScenes[0]?.fileName
+        || '';
+      if (nextSelection) {
+        setSelectedScene(nextSelection);
+      } else {
+        selectedSceneIndex = -1;
+        sceneSelect.value = '';
+        syncSceneSelectionUI();
+        renderSceneDetails(null);
+        setLoadingState(false);
+      }
+    }
+
+    async function refreshGeneratedSceneSizes() {
+      if (location.protocol === 'file:') return;
+      const missingScenes = scenes.filter((sceneItem) => !Number.isFinite(sceneItem.fileSize));
+      if (!missingScenes.length) return;
+
+      let hasUpdate = false;
+      await Promise.allSettled(missingScenes.map(async (sceneItem) => {
+        const response = await fetch(sceneItem.fileName, { method: 'HEAD', cache: 'force-cache' });
+        if (!response.ok) return;
+        const bytes = Number(response.headers.get('content-length'));
+        if (!Number.isFinite(bytes) || bytes < 0) return;
+        sceneItem.fileSize = bytes;
+        hasUpdate = true;
+      }));
+
+      if (hasUpdate) {
+        renderSceneOptions(true, getSelectedScene()?.fileName || DEFAULT_SAMPLE_FILE);
+        renderSceneDetails(getSelectedScene());
+      }
+    }
+
+    function renderSceneDetails(sceneItem) {
+      const isActive = sceneItem?.fileName === activeSceneName;
+      if (!sceneItem) {
+        sceneName.textContent = 'No scene selected';
+        sceneFileMeta.textContent = `${pretty(ASSET_MANIFEST.wrl.length)} WRL, ${pretty(ASSET_MANIFEST.png.length)} PNG`;
+        sceneThumb.classList.add('hidden');
+        sceneThumb.removeAttribute('src');
+        sceneThumbEmpty.classList.remove('hidden');
+        sceneWrlLink.classList.add('hidden');
+        scenePngLink.classList.add('hidden');
+        previewImageBtn.classList.add('hidden');
+        return;
+      }
+
+      sceneName.textContent = isActive ? `${sceneItem.label} (loaded)` : sceneItem.label;
+      sceneFileMeta.textContent = `${sceneItem.fileName} · ${formatFileSize(sceneItem.fileSize)}`;
+      sceneWrlLink.href = sceneItem.fileName;
+      sceneWrlLink.classList.remove('hidden');
+
+      if (sceneItem.preview) {
+        sceneThumb.src = sceneItem.preview;
+        sceneThumb.alt = `Preview for ${sceneItem.label}`;
+        sceneThumb.classList.remove('hidden');
+        sceneThumbEmpty.classList.add('hidden');
+        scenePngLink.href = sceneItem.preview;
+        scenePngLink.classList.remove('hidden');
+        previewImageBtn.classList.remove('hidden');
+      } else {
+        sceneThumb.classList.add('hidden');
+        sceneThumb.removeAttribute('src');
+        sceneThumbEmpty.classList.remove('hidden');
+        scenePngLink.classList.add('hidden');
+        previewImageBtn.classList.add('hidden');
+      }
+    }
+
+    function openPreviewImage() {
+      const sceneItem = getSelectedScene();
+      if (!sceneItem?.preview) return;
+      fullPreviewImage.src = sceneItem.preview;
+      fullPreviewImage.alt = `Preview for ${sceneItem.label}`;
+      imageViewer.classList.remove('hidden');
+      imageViewer.setAttribute('aria-hidden', 'false');
+      closeImageBtn.focus();
+    }
+
+    function closePreviewImage() {
+      imageViewer.classList.add('hidden');
+      imageViewer.setAttribute('aria-hidden', 'true');
+      fullPreviewImage.removeAttribute('src');
+    }
+
+    function loadSelectedScene() {
+      const sceneItem = getSelectedScene();
+      if (sceneItem) loadSample(sceneItem.fileName);
+    }
+
+    function stepScene(direction) {
+      if (!filteredScenes.length) return;
+      const currentIndex = selectedSceneIndex >= 0 ? selectedSceneIndex : 0;
+      const nextIndex = (currentIndex + direction + filteredScenes.length) % filteredScenes.length;
+      setSelectedScene(filteredScenes[nextIndex].fileName);
+    }
+
+    function loadRandomScene() {
+      if (!filteredScenes.length) return;
+      const index = Math.floor(Math.random() * filteredScenes.length);
+      setSelectedScene(filteredScenes[index].fileName);
+      loadSelectedScene();
+    }
+
+    function formatMultiplier(value) {
+      return `${Number(value.toFixed(3))}x`;
+    }
+
+    function updateMovementSensitivity() {
+      const level = Number(sensitivitySlider.value) || 0;
+      movementSensitivity = 2 ** level;
+      sensitivityValue.textContent = formatMultiplier(movementSensitivity);
+    }
+
+    function currentFogFade() {
+      const min = Number(fogSlider.min) || 0;
+      const max = Number(fogSlider.max) || 2;
+      return THREE.MathUtils.clamp(Number(fogSlider.value) || 0, min, max);
+    }
+
+    function updateFogFade() {
+      fogValue.textContent = formatMultiplier(currentFogFade());
+      updateEnvironment();
+    }
+
+    function parseNumbers(text, limit = Infinity) {
+      const matches = text.match(/[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g) || [];
+      return matches.slice(0, limit).map(Number);
+    }
+
+    function parseVRMLFieldNumbers(body, fieldName, limit = Infinity) {
+      const match = body.match(new RegExp(`\\b${fieldName}\\s+([^\\n\\r}]+)`, 'i'));
+      return match ? parseNumbers(match[1], limit) : [];
+    }
+
+    function parseVRMLLightDefs(text) {
+      const defs = [];
+      const source = stripVRMLComments(text);
+      const lightPattern = /(?:DEF\s+([A-Za-z_][\w.-]*)\s+)?(DirectionalLight|PointLight|SpotLight)\s*{([\s\S]*?)}/gi;
+
+      for (const match of source.matchAll(lightPattern)) {
+        const [, name, type, body] = match;
+        const color = parseVRMLFieldNumbers(body, 'color', 3);
+        const location = parseVRMLFieldNumbers(body, 'location', 3);
+        const direction = parseVRMLFieldNumbers(body, 'direction', 3);
+        defs.push({
+          name: name || `Imported_${type}_${defs.length + 1}`,
+          type,
+          color: color.length === 3 ? color : [1, 1, 1],
+          location: location.length === 3 ? location : [0, 0, 0],
+          direction: direction.length === 3 ? direction : [0, -1, 0],
+          intensity: parseVRMLFieldNumbers(body, 'intensity', 1)[0] ?? 1,
+          ambientIntensity: parseVRMLFieldNumbers(body, 'ambientIntensity', 1)[0] ?? 0,
+          radius: parseVRMLFieldNumbers(body, 'radius', 1)[0] ?? 0,
+          beamWidth: parseVRMLFieldNumbers(body, 'beamWidth', 1)[0] ?? Math.PI / 8,
+          cutOffAngle: parseVRMLFieldNumbers(body, 'cutOffAngle', 1)[0] ?? Math.PI / 4
+        });
+      }
+
+      return defs;
+    }
+
+    function colorFromVRML(values) {
+      return new THREE.Color(
+        THREE.MathUtils.clamp(values[0] ?? 1, 0, 1),
+        THREE.MathUtils.clamp(values[1] ?? 1, 0, 1),
+        THREE.MathUtils.clamp(values[2] ?? 1, 0, 1)
+      );
+    }
+
+    function vectorFromVRML(values, fallback = [0, 0, 0]) {
+      return new THREE.Vector3(
+        Number.isFinite(values[0]) ? values[0] : fallback[0],
+        Number.isFinite(values[1]) ? values[1] : fallback[1],
+        Number.isFinite(values[2]) ? values[2] : fallback[2]
+      );
+    }
+
+    function normalizedVRMLVector(values, fallback) {
+      const vector = vectorFromVRML(values, fallback);
+      if (vector.lengthSq() < 1e-10) vector.set(fallback[0], fallback[1], fallback[2]);
+      return vector.normalize();
+    }
+
+    function createImportedVRMLLights(text) {
+      const defs = parseVRMLLightDefs(text);
+      const group = new THREE.Group();
+      group.name = IMPORTED_LIGHT_GROUP_NAME;
+      group.userData.importedVRMLLights = true;
+
+      for (const def of defs) {
+        const color = colorFromVRML(def.color);
+        const intensity = Math.max(0, def.intensity || 0);
+        let light = null;
+
+        if (def.type === 'DirectionalLight') {
+          const direction = normalizedVRMLVector(def.direction, [0, -1, 0]);
+          light = new THREE.DirectionalLight(color, intensity);
+          light.position.copy(direction).multiplyScalar(-10);
+          light.target.position.copy(direction).multiplyScalar(10);
+          group.add(light.target);
+        } else if (def.type === 'SpotLight') {
+          const location = vectorFromVRML(def.location);
+          const direction = normalizedVRMLVector(def.direction, [0, -1, 0]);
+          const angle = THREE.MathUtils.clamp(def.cutOffAngle || Math.PI / 4, 0.01, Math.PI / 2);
+          const beam = THREE.MathUtils.clamp(def.beamWidth || angle * 0.5, 0.001, angle);
+          const penumbra = THREE.MathUtils.clamp(1 - beam / angle, 0, 1);
+          light = new THREE.SpotLight(color, intensity, 0, angle, penumbra, 0);
+          light.position.copy(location);
+          light.target.position.copy(location).add(direction);
+          group.add(light.target);
+        } else if (def.type === 'PointLight') {
+          const location = vectorFromVRML(def.location);
+          const radius = Math.max(0, def.radius || 0);
+          light = new THREE.PointLight(color, intensity, radius, 0);
+          light.position.copy(location);
+        }
+
+        if (!light) continue;
+        light.name = def.name;
+        light.castShadow = false;
+        light.userData.importedVRMLLight = true;
+        light.userData.importedVRMLLightType = def.type;
+        rememberLightIntensity(light, intensity);
+        group.add(light);
+
+        if (def.ambientIntensity > 0) {
+          const ambientLight = new THREE.AmbientLight(color, intensity * def.ambientIntensity);
+          ambientLight.name = `${def.name}_ambient`;
+          ambientLight.userData.importedVRMLLight = true;
+          rememberLightIntensity(ambientLight, ambientLight.intensity);
+          group.add(ambientLight);
+        }
+      }
+
+      return group.children.length ? group : null;
+    }
+
+    function parseVRMLMetadata(text) {
+      const meta = {
+        title: '',
+        viewpoint: null,
+        background: null,
+        fog: null,
+        shapeTextureRefs: [],
+        povConverted: text.includes(POV_CONVERTER_SIGNATURE)
+      };
+
+      const titleMatch = text.match(/WorldInfo\s*{[\s\S]*?title\s+"([^"]*)"[\s\S]*?}/i);
+      if (titleMatch) meta.title = titleMatch[1];
+
+      const bgMatch = text.match(/Background\s*{[\s\S]*?skyColor\s*\[?\s*([^\]\n\r}]+)[\s\S]*?}/i);
+      if (bgMatch) {
+        const values = parseNumbers(bgMatch[1], 3);
+        if (values.length === 3) meta.background = values;
+      }
+
+      const fogMatch = text.match(/Fog\s*{([\s\S]*?)}/i);
+      if (fogMatch) {
+        const body = fogMatch[1];
+        const colorMatch = body.match(/color\s+([^\n\r]+)/i);
+        const rangeMatch = body.match(/visibilityRange\s+([+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?)/i);
+        const typeMatch = body.match(/fogType\s+"([^"]+)"/i);
+        const color = colorMatch ? parseNumbers(colorMatch[1], 3) : null;
+        const visibilityRange = rangeMatch ? Number(rangeMatch[1]) : null;
+        if (color && color.length === 3 && visibilityRange > 0) {
+          meta.fog = { color, visibilityRange, type: typeMatch ? typeMatch[1].toUpperCase() : 'LINEAR' };
+        }
+      }
+
+      const viewMatch = text.match(/Viewpoint\s*{([\s\S]*?)}/i);
+      if (viewMatch) {
+        const body = viewMatch[1];
+        const positionMatch = body.match(/position\s+([^\n\r]+)/i);
+        const orientationMatch = body.match(/orientation\s+([^\n\r]+)/i);
+        const fovMatch = body.match(/fieldOfView\s+([+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?)/i);
+        const descMatch = body.match(/description\s+"([^"]*)"/i);
+        const position = positionMatch ? parseNumbers(positionMatch[1], 3) : null;
+        const orientation = orientationMatch ? parseNumbers(orientationMatch[1], 4) : null;
+        if (position && position.length === 3) {
+          meta.viewpoint = {
+            position,
+            orientation: orientation && orientation.length === 4 ? orientation : [0, 1, 0, 0],
+            fov: fovMatch ? Number(fovMatch[1]) : null,
+            description: descMatch ? descMatch[1] : 'Viewpoint'
+          };
+        }
+      }
+
+      return meta;
+    }
+
+    function stripVRMLComments(text) {
+      return text.replace(/#[^\n\r]*/g, '');
+    }
+
+    function findMatchingVRMLBrace(text, openIndex) {
+      let depth = 0;
+      let inString = false;
+
+      for (let i = openIndex; i < text.length; i += 1) {
+        const char = text[i];
+        if (inString) {
+          if (char === '\\') i += 1;
+          else if (char === '"') inString = false;
+          continue;
+        }
+        if (char === '"') {
+          inString = true;
+          continue;
+        }
+        if (char === '{') {
+          depth += 1;
+        } else if (char === '}') {
+          depth -= 1;
+          if (depth === 0) return i;
+        }
+      }
+
+      return -1;
+    }
+
+    function extractShapeTextureRefs(text) {
+      const cleanText = stripVRMLComments(text);
+      const shapePattern = /\bShape\s*{/g;
+      const texturePattern = /\btexture\s+(DEF|USE)\s+([A-Za-z_][\w-]*)(?:\s+(PixelTexture|ImageTexture|MovieTexture))?/i;
+      const refs = [];
+      let match;
+
+      while ((match = shapePattern.exec(cleanText))) {
+        const openIndex = cleanText.indexOf('{', match.index);
+        const closeIndex = findMatchingVRMLBrace(cleanText, openIndex);
+        if (closeIndex < 0) break;
+
+        const body = cleanText.slice(openIndex + 1, closeIndex);
+        const textureMatch = body.match(texturePattern);
+        if (textureMatch) {
+          const kind = textureMatch[1].toUpperCase();
+          const type = textureMatch[3] || '';
+          let components = null;
+          if (kind === 'DEF' && type.toLowerCase() === 'pixeltexture') {
+            const textureBody = body.slice((textureMatch.index || 0) + textureMatch[0].length);
+            const imageMatch = textureBody.match(/\bimage\s+\d+\s+\d+\s+(\d+)/i);
+            components = imageMatch ? Number(imageMatch[1]) : null;
+          }
+          refs.push({ kind, name: textureMatch[2], type, components });
+        } else {
+          refs.push(null);
+        }
+
+        shapePattern.lastIndex = closeIndex + 1;
+      }
+
+      return refs;
+    }
+
+    function disposeMaterial(material, disposedMaterials, disposedTextures) {
+      if (!material || disposedMaterials.has(material)) return;
+      disposedMaterials.add(material);
+      for (const value of Object.values(material)) {
+        if (value?.isTexture && !disposedTextures.has(value)) {
+          disposedTextures.add(value);
+          value.dispose?.();
+        }
+      }
+      material.dispose?.();
+    }
+
+    function disposeModel(root) {
+      const disposedMaterials = new Set();
+      const disposedTextures = new Set();
+      root.traverse((node) => {
+        if (node.geometry) node.geometry.dispose?.();
+        if (!node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((mat) => disposeMaterial(mat, disposedMaterials, disposedTextures));
+      });
+    }
+
+    function disposePlainMaterials() {
+      const disposedMaterials = new Set();
+      const disposedTextures = new Set();
+      for (const material of plainMaterials) {
+        disposeMaterial(material, disposedMaterials, disposedTextures);
+      }
+      plainMaterials = [];
+    }
+
+    function replaceModel(nextModel) {
+      if (model) {
+        restoreOriginalMaterials();
+        scene.remove(model);
+        disposeModel(model);
+        disposePlainMaterials();
+        materialAssignments = [];
+      }
+      model = nextModel;
+      scene.add(model);
+    }
+
+    function collectMaterials(root) {
+      const materials = [];
+      root.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const mat of mats) {
+          if (!materials.includes(mat)) materials.push(mat);
+        }
+      });
+      return materials;
+    }
+
+    function isVRMLBackgroundMesh(node) {
+      if (!node.isMesh || !node.geometry || !node.material) return false;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      const hasBackgroundMaterial = mats.some((mat) => mat?.isMeshBasicMaterial && mat.depthWrite === false && mat.depthTest === false);
+      if (!hasBackgroundMaterial) return false;
+      node.geometry.computeBoundingSphere?.();
+      const radius = node.geometry.boundingSphere?.radius || 0;
+      return radius > 5000 || node.parent?.renderOrder === -Infinity;
+    }
+
+    function collectVRMLBackgroundMeshes(root) {
+      const meshes = [];
+      root.traverse((node) => {
+        if (isVRMLBackgroundMesh(node)) meshes.push(node);
+      });
+      return meshes;
+    }
+
+    function materialList(material) {
+      return Array.isArray(material) ? material : [material];
+    }
+
+    function collectRenderableShapeMeshes(root, backgroundMeshes) {
+      const backgroundSet = new Set(backgroundMeshes);
+      const meshes = [];
+      root.traverse((node) => {
+        if (node.isMesh && !backgroundSet.has(node)) meshes.push(node);
+      });
+      return meshes;
+    }
+
+    function firstMaterial(material) {
+      return Array.isArray(material) ? material.find(Boolean) : material;
+    }
+
+    function applyPixelTextureMaterialRules(material, textureDef) {
+      const components = textureDef.components;
+      if (components === 3 || components === 4) material.color?.set(0xffffff);
+      if (components === 2 || components === 4) {
+        material.opacity = 1;
+        material.transparent = true;
+      }
+    }
+
+    function repairVRMLTextureUSEs(root, shapeTextureRefs, backgroundMeshes) {
+      if (!shapeTextureRefs?.length) return;
+
+      const meshes = collectRenderableShapeMeshes(root, backgroundMeshes);
+      const textureDefs = new Map();
+      const count = Math.min(shapeTextureRefs.length, meshes.length);
+
+      for (let i = 0; i < count; i += 1) {
+        const ref = shapeTextureRefs[i];
+        const material = firstMaterial(meshes[i].material);
+        if (ref?.kind !== 'DEF' || !material?.map) continue;
+        textureDefs.set(ref.name, {
+          map: material.map,
+          type: ref.type,
+          components: ref.components
+        });
+      }
+
+      for (let i = 0; i < count; i += 1) {
+        const ref = shapeTextureRefs[i];
+        if (ref?.kind !== 'USE') continue;
+        const textureDef = textureDefs.get(ref.name);
+        if (!textureDef?.map) continue;
+
+        for (const material of materialList(meshes[i].material)) {
+          if (!material || material.map) continue;
+          material.map = textureDef.map;
+          if (textureDef.type.toLowerCase() === 'pixeltexture') {
+            applyPixelTextureMaterialRules(material, textureDef);
+          }
+          material.needsUpdate = true;
+        }
+      }
+    }
+
+    function makePlainMaterial(original) {
+      const sourceColor = original?.color?.clone?.() || new THREE.Color(0xaeb9b8);
+      const sourceEmissive = original?.emissive?.clone?.() || new THREE.Color(0x000000);
+      const color = grayscaleColor(sourceColor, 0.16, 0.86);
+      const emissive = grayscaleColor(sourceEmissive, 0, 0.35).multiplyScalar(0.18);
+      const material = new THREE.MeshLambertMaterial({
+        color,
+        emissive,
+        opacity: original?.opacity ?? 1,
+        transparent: Boolean(original?.transparent),
+        alphaTest: original?.alphaTest ?? 0,
+        side: original?.side ?? THREE.DoubleSide,
+        flatShading: !shadingToggle.checked,
+        wireframe: wireToggle.checked,
+        fog: original?.fog ?? true
+      });
+      material.name = original?.name ? `${original.name} grayscale shaded` : 'grayscale shaded';
+      plainMaterials.push(material);
+      return material;
+    }
+
+    function collectMaterialAssignments(root) {
+      const assignments = [];
+      const backgroundSet = new Set(vrmlBackgroundMeshes);
+      root.traverse((node) => {
+        if (!node.isMesh || !node.material || backgroundSet.has(node)) return;
+        const original = node.material;
+        const plain = Array.isArray(original)
+          ? original.map((mat) => makePlainMaterial(mat))
+          : makePlainMaterial(original);
+        assignments.push({ node, original, plain });
+      });
+      return assignments;
+    }
+
+    function activeMaterials() {
+      const materials = new Set();
+      if (shadeToggle.checked) {
+        for (const assignment of materialAssignments) {
+          for (const mat of materialList(assignment.plain)) materials.add(mat);
+        }
+      } else {
+        for (const mat of savedMaterials) materials.add(mat);
+      }
+      return [...materials];
+    }
+
+    function allShadingMaterials() {
+      const materials = new Set(savedMaterials);
+      for (const material of plainMaterials) materials.add(material);
+      return [...materials];
+    }
+
+    function restoreOriginalMaterials() {
+      for (const assignment of materialAssignments) {
+        assignment.node.material = assignment.original;
+      }
+    }
+
+    function setPlainShaded(enabled) {
+      for (const assignment of materialAssignments) {
+        assignment.node.material = enabled ? assignment.plain : assignment.original;
+      }
+      setWireframe(wireToggle.checked);
+    }
+
+    function setSoftShading(enabled) {
+      for (const mat of allShadingMaterials()) {
+        if (!mat) continue;
+        mat.flatShading = !enabled;
+        mat.needsUpdate = true;
+      }
+    }
+
+    function applyVRMLBackgroundStyle() {
+      const showVRMLBackground = Boolean(bgToggle.checked && modelMeta?.background);
+      const color = showVRMLBackground
+        ? atmosphereColor(modelMeta.background, freewrlBackground, { mix: 0.9, minStep: 0, maxStep: 1 })
+        : defaultBackground;
+
+      for (const mesh of vrmlBackgroundMeshes) {
+        mesh.visible = showVRMLBackground;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of mats) {
+          if (!mat?.color) continue;
+          mat.color.copy(color);
+          mat.vertexColors = false;
+          mat.needsUpdate = true;
+        }
+      }
+    }
+
+    function prepareMaterials(root) {
+      vrmlBackgroundMeshes = collectVRMLBackgroundMeshes(root);
+      repairVRMLTextureUSEs(root, modelMeta?.shapeTextureRefs, vrmlBackgroundMeshes);
+      savedMaterials = collectMaterials(root);
+      materialAssignments = collectMaterialAssignments(root);
+      for (const mat of savedMaterials) {
+        mat.side = THREE.DoubleSide;
+        mat.needsUpdate = true;
+      }
+      applyShadowMeshFlags(root);
+      setSoftShading(shadingToggle.checked);
+      setPlainShaded(shadeToggle.checked);
+      setWireframe(wireToggle.checked);
+    }
+
+    function setWireframe(enabled) {
+      for (const mat of activeMaterials()) {
+        mat.wireframe = enabled;
+        mat.needsUpdate = true;
+      }
+    }
+
+    function getBounds(root = model, options = {}) {
+      if (!root) return null;
+      const { includeBackground = false } = options;
+      const box = new THREE.Box3();
+
+      if (includeBackground || !vrmlBackgroundMeshes.length) {
+        box.setFromObject(root);
+        return boundsFromBox(box);
+      }
+
+      const backgroundSet = new Set(vrmlBackgroundMeshes);
+      root.updateMatrixWorld(true);
+      root.traverse((node) => {
+        if (!node.geometry || backgroundSet.has(node)) return;
+        box.expandByObject(node);
+      });
+
+      if (!box.isEmpty()) return boundsFromBox(box);
+
+      box.setFromObject(root);
+      return boundsFromBox(box);
+    }
+
+    function currentViewerAspect() {
+      const canvasAspect = canvas.clientWidth > 0 && canvas.clientHeight > 0
+        ? canvas.clientWidth / canvas.clientHeight
+        : 0;
+      return Math.max(canvasAspect || camera.aspect || POV_RENDER_ASPECT_RATIO, 0.01);
+    }
+
+    function cameraFOVForPOVReference(referenceVerticalFOV) {
+      if (!Number.isFinite(referenceVerticalFOV) || referenceVerticalFOV <= 0) return null;
+      const safeReferenceFOV = THREE.MathUtils.clamp(referenceVerticalFOV, 1e-6, Math.PI - 1e-6);
+      const referenceHorizontalFOV = 2 * Math.atan(POV_RENDER_ASPECT_RATIO * Math.tan(safeReferenceFOV / 2));
+      const adjustedVerticalFOV = 2 * Math.atan(Math.tan(referenceHorizontalFOV / 2) / currentViewerAspect());
+      return THREE.MathUtils.radToDeg(THREE.MathUtils.clamp(adjustedVerticalFOV, 1e-6, Math.PI - 1e-6));
+    }
+
+    function applyViewpointFOV(fov) {
+      if (!Number.isFinite(fov) || fov <= 0) {
+        activePOVViewpointFOV = null;
+        return;
+      }
+      if (modelMeta?.povConverted) {
+        activePOVViewpointFOV = fov;
+        camera.fov = cameraFOVForPOVReference(fov) || THREE.MathUtils.radToDeg(fov);
+        return;
+      }
+      activePOVViewpointFOV = null;
+      camera.fov = THREE.MathUtils.radToDeg(fov);
+    }
+
+    function refreshActivePOVViewpointFOV() {
+      if (!Number.isFinite(activePOVViewpointFOV) || activePOVViewpointFOV <= 0) return;
+      camera.fov = cameraFOVForPOVReference(activePOVViewpointFOV) || camera.fov;
+    }
+
+    function povViewpointPullbackDistance(maxDim) {
+      const referenceScale = Math.max(keyboardMoveScale || maxDim || 1, 1);
+      return Math.max(referenceScale * 0.0001 * POV_VIEWPOINT_PULLBACK_STEPS, 0);
+    }
+
+    function fitModel() {
+      activePOVViewpointFOV = null;
+      const bounds = getBounds();
+      if (!bounds) return;
+      cancelCameraSlide();
+      const { center, maxDim } = bounds;
+      const fov = THREE.MathUtils.degToRad(camera.fov || DEFAULT_CAMERA_FOV);
+      const fitHeightDistance = maxDim / (2 * Math.tan(fov / 2));
+      const fitWidthDistance = fitHeightDistance / Math.max(camera.aspect, 0.01);
+      const distance = 1.55 * Math.max(fitHeightDistance, fitWidthDistance);
+      const direction = new THREE.Vector3(1, 0.58, 1).normalize();
+
+      camera.near = Math.max(distance / 1000, 0.001);
+      camera.far = Math.max(distance * 1000, maxDim * 1000, 1000);
+      camera.up.set(0, 1, 0);
+      camera.position.copy(center).addScaledVector(direction, distance);
+      camera.lookAt(center);
+      camera.updateProjectionMatrix();
+
+      controls.target.copy(center);
+      controls.minDistance = Math.max(maxDim / 100, 0.001);
+      controls.maxDistance = Math.max(distance * 25, maxDim * 10);
+      controls.update();
+      keyboardMoveScale = Math.max(maxDim, 1);
+
+      grid.position.y = bounds.box.min.y;
+      grid.scale.setScalar(Math.max(maxDim / 20, 0.1));
+      axes.position.copy(center);
+      fitShadowSystem(bounds);
+    }
+
+    function applyVRMLViewpoint() {
+      if (!modelMeta?.viewpoint) return;
+      cancelCameraSlide();
+      const { position, orientation, fov } = modelMeta.viewpoint;
+      const bounds = getBounds();
+      const maxDim = bounds?.maxDim || 10;
+
+      applyViewpointFOV(fov);
+
+      camera.near = Math.max(maxDim / 2000, 0.001);
+      camera.far = Math.max(maxDim * 1000, 1000);
+      camera.up.set(0, 1, 0);
+
+      const hasOrientation = orientation.length === 4 && Number.isFinite(orientation[3]);
+      const axis = new THREE.Vector3(orientation[0], orientation[1], orientation[2]);
+      camera.position.set(position[0], position[1], position[2]);
+      if (hasOrientation && axis.lengthSq() > 1e-10) {
+        axis.normalize();
+        camera.quaternion.setFromAxisAngle(axis, orientation[3]);
+      } else {
+        camera.lookAt(bounds?.center || new THREE.Vector3());
+      }
+      if (modelMeta?.povConverted) {
+        const pullbackDirection = new THREE.Vector3();
+        camera.getWorldDirection(pullbackDirection);
+        camera.position.addScaledVector(pullbackDirection, -povViewpointPullbackDistance(maxDim));
+      }
+      camera.updateProjectionMatrix();
+
+      const viewDirection = new THREE.Vector3();
+      const fogRange = modelMeta?.fog?.visibilityRange;
+      const focusDistance = Number.isFinite(fogRange)
+        ? THREE.MathUtils.clamp(fogRange * 0.35, 3, 16)
+        : THREE.MathUtils.clamp(maxDim * 0.45, 3, 28);
+      camera.getWorldDirection(viewDirection);
+      controls.target.copy(camera.position).addScaledVector(viewDirection, focusDistance);
+      controls.minDistance = Math.max(focusDistance / 40, 0.02);
+      controls.maxDistance = Math.max(focusDistance * 24, 50);
+      controls.update();
+    }
+
+    function isTypingTarget(target) {
+      const tagName = target?.tagName?.toLowerCase();
+      return tagName === 'input'
+        || tagName === 'textarea'
+        || tagName === 'select'
+        || target?.closest?.('[role="listbox"]')
+        || target?.isContentEditable;
+    }
+
+    function handleKey(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (!['w', 'a', 's', 'd', 'q', 'e', 'j', 'k'].includes(key)) return;
+      event.preventDefault();
+      if (key === 'q' || key === 'e') rotateCameraStep(key);
+      else moveCameraStep(key);
+    }
+
+    function triggerMovementControl(key) {
+      if (key === 'q' || key === 'e') rotateCameraStep(key);
+      else if (['w', 'a', 's', 'd', 'j', 'k'].includes(key)) moveCameraStep(key);
+    }
+
+    function moveCameraStep(key) {
+      const move = new THREE.Vector3();
+      const forward = new THREE.Vector3();
+      const right = new THREE.Vector3();
+      const up = camera.up.clone().normalize();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      if (forward.lengthSq() < 1e-8) camera.getWorldDirection(forward);
+      forward.normalize();
+      right.crossVectors(forward, camera.up).normalize();
+
+      if (key === 'w') move.add(forward);
+      if (key === 's') move.sub(forward);
+      if (key === 'd') move.add(right);
+      if (key === 'a') move.sub(right);
+      if (key === 'k') move.add(up);
+      if (key === 'j') move.sub(up);
+      if (move.lengthSq() < 1e-8) return;
+
+      const baseStep = Math.max(keyboardMoveScale * 0.01, 0.01);
+      const stepSize = baseStep * movementSensitivity;
+      move.normalize().multiplyScalar(stepSize);
+      pendingCameraSlide.add(move);
+    }
+
+    function applyCameraSlide() {
+      if (pendingCameraSlide.lengthSq() <= CAMERA_SLIDE_EPSILON * CAMERA_SLIDE_EPSILON) {
+        if (pendingCameraSlide.lengthSq() > 0) {
+          camera.position.add(pendingCameraSlide);
+          controls.target.add(pendingCameraSlide);
+          pendingCameraSlide.set(0, 0, 0);
+        }
+        return;
+      }
+
+      const slideStep = pendingCameraSlide.clone().multiplyScalar(CAMERA_SLIDE_LERP);
+      camera.position.add(slideStep);
+      controls.target.add(slideStep);
+      pendingCameraSlide.sub(slideStep);
+    }
+
+    function rotateCameraBy(angle) {
+      const offset = controls.target.clone().sub(camera.position);
+      if (offset.lengthSq() < 1e-8) return false;
+
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+      controls.target.copy(camera.position).add(offset);
+      camera.lookAt(controls.target);
+      return true;
+    }
+
+    function applyCameraTurn() {
+      const turnAmount = Math.abs(pendingCameraTurn);
+      if (turnAmount <= CAMERA_TURN_EPSILON) {
+        if (turnAmount > 0) rotateCameraBy(pendingCameraTurn);
+        pendingCameraTurn = 0;
+        return;
+      }
+
+      const turnStep = pendingCameraTurn * CAMERA_SLIDE_LERP;
+      if (rotateCameraBy(turnStep)) {
+        pendingCameraTurn -= turnStep;
+      } else {
+        pendingCameraTurn = 0;
+      }
+    }
+
+    function cancelCameraSlide() {
+      pendingCameraSlide.set(0, 0, 0);
+      pendingCameraTurn = 0;
+    }
+
+    function rotateCameraStep(key) {
+      const offset = controls.target.clone().sub(camera.position);
+      if (offset.lengthSq() < 1e-8) return;
+
+      const direction = key === 'q' ? 1 : -1;
+      const angle = THREE.MathUtils.degToRad(KEYBOARD_ROTATION_DEGREES) * direction;
+      pendingCameraTurn += angle;
+    }
+
+    function updateEnvironment() {
+      if (bgToggle.checked && modelMeta?.background) {
+        scene.background = atmosphereColor(modelMeta.background, freewrlBackground, { mix: 0.9, minStep: 0, maxStep: 1 });
+      } else {
+        scene.background = defaultBackground;
+      }
+      applyVRMLBackgroundStyle();
+
+      const fogFade = currentFogFade();
+      if (fogToggle.checked && fogFade > 0.001 && modelMeta?.fog) {
+        const color = atmosphereColor(modelMeta.fog.color, freewrlFogColor, { mix: 0.62, minStep: 0, maxStep: 2 });
+        if (modelMeta.fog.type === 'EXPONENTIAL') {
+          const density = ((modelMeta.povConverted ? povFogDensityScale : 2.2) / modelMeta.fog.visibilityRange) * fogFade;
+          scene.fog = new THREE.FogExp2(color, density);
+        } else {
+          const near = modelMeta.povConverted ? (modelMeta.fog.visibilityRange * 0.12) / fogFade : 0;
+          const far = (modelMeta.povConverted ? modelMeta.fog.visibilityRange * 1.4 : modelMeta.fog.visibilityRange) / fogFade;
+          scene.fog = new THREE.Fog(color, near, far);
+        }
+      } else {
+        scene.fog = null;
+      }
+    }
+
+    function computeStats(root, fileName, parseMs) {
+      const bounds = getBounds(root);
+      let meshes = 0;
+      let triangles = 0;
+      let vertices = 0;
+      let geometries = 0;
+      root.traverse((node) => {
+        if (!node.isMesh || !node.geometry) return;
+        meshes += 1;
+        geometries += 1;
+        const geometry = node.geometry;
+        const position = geometry.getAttribute?.('position');
+        const index = geometry.getIndex?.();
+        if (position) vertices += position.count;
+        if (index) triangles += index.count / 3;
+        else if (position) triangles += position.count / 3;
+      });
+
+      return {
+        fileName,
+        parseMs,
+        meshes,
+        geometries,
+        triangles,
+        vertices,
+        size: bounds?.size || null,
+        maxDim: bounds?.maxDim || null
+      };
+    }
+
+    function renderStats(stats) {
+      lastStats = stats;
+      const boundsText = stats.size
+        ? `${fixed(stats.size.x)} × ${fixed(stats.size.y)} × ${fixed(stats.size.z)}`
+        : '—';
+      statsEl.innerHTML = `
+        <div class="stat file-stat"><span>File</span><strong title="${escapeHTML(stats.fileName)}">${escapeHTML(stats.fileName)}</strong></div>
+        <div class="stat"><span>Meshes</span><strong>${pretty(stats.meshes)}</strong></div>
+        <div class="stat"><span>Triangles</span><strong>${pretty(stats.triangles)}</strong></div>
+        <div class="stat"><span>Vertices</span><strong>${pretty(stats.vertices)}</strong></div>
+        <div class="stat"><span>Bounds</span><strong>${boundsText}</strong></div>
+        <div class="stat"><span>Parse time</span><strong>${fixed(stats.parseMs, 0)} ms</strong></div>
+      `;
+    }
+
+    function escapeHTML(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    async function loadVRMLText(text, fileName, basePath = './', options = {}) {
+      const token = options.token ?? ++loadSerial;
+      if (token !== loadSerial) return;
+
+      setGalleryLoaded('');
+      setLoadingState(true, options.sampleName);
+      setStatus(`Parsing ${fileName}…`, true);
+      await new Promise(requestAnimationFrame);
+      if (token !== loadSerial) return;
+
+      try {
+        const started = performance.now();
+        const parsed = loader.parse(text, basePath);
+        const parseMs = performance.now() - started;
+        modelMeta = parseVRMLMetadata(text);
+        modelMeta.shapeTextureRefs = extractShapeTextureRefs(text);
+        setDisplayProfile(modelMeta.povConverted ? 'pov' : 'bright', {
+          applyDefaults: true,
+          refreshEnvironment: false
+        });
+        setHUDCamera(modelMeta.viewpoint?.description || 'POV camera');
+
+        const root = new THREE.Group();
+        root.name = fileName;
+        root.add(parsed);
+        const importedLights = createImportedVRMLLights(text);
+        if (importedLights) root.add(importedLights);
+
+        replaceModel(root);
+        prepareMaterials(root);
+        applyLightIntensityScale(root);
+        updateEnvironment();
+            camera.fov = DEFAULT_CAMERA_FOV;
+        fitModel();
+        if (modelMeta.viewpoint && activeDisplayProfile === 'pov') applyVRMLViewpoint();
+
+        const stats = computeStats(root, fileName, parseMs);
+        renderStats(stats);
+        activeSceneName = options.sampleName || '';
+
+        fitBtn.disabled = false;
+        viewpointBtn.disabled = !modelMeta.viewpoint;
+        setGalleryLoaded(fileName);
+        const viewInfo = modelMeta.viewpoint && activeDisplayProfile === 'pov'
+          ? ` Using VRML camera: ${modelMeta.viewpoint.description}.`
+          : '';
+        setLoadingState(false, activeSceneName);
+        setStatus(`Loaded ${fileName}: ${pretty(stats.triangles)} triangles, ${pretty(stats.vertices)} vertices. Profile: ${currentDisplayProfile().label}.${viewInfo}`);
+      } catch (error) {
+        console.error(error);
+        if (token !== loadSerial) return;
+        setGalleryLoaded('');
+        setLoadingState(false);
+        setStatus(`Could not parse ${fileName}: ${error?.message || error}`, false, true);
+      }
+    }
+
+    async function loadSample(name) {
+      const token = ++loadSerial;
+      setLoadingState(true, name);
+      try {
+        const response = await fetch(name);
+        if (token !== loadSerial) return;
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        const text = await readResponseTextWithProgress(response, name, token);
+        if (token !== loadSerial) return;
+        const basePath = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : './';
+        await loadVRMLText(text, name, basePath, { token, sampleName: name });
+      } catch (error) {
+        console.error(error);
+        if (token !== loadSerial) return;
+        const hint = location.protocol === 'file:'
+          ? 'Browsers often block sample loading from file://. Serve this folder with a local web server, or use the file picker.'
+          : 'Put this HTML next to the .wrl files and serve the folder, or use the file picker.';
+        setGalleryLoaded('');
+        setLoadingState(false);
+        setStatus(`Could not load ${name}. ${hint} ${error?.message || error}`, false, true);
+      }
+    }
+
+    async function readResponseTextWithProgress(response, fileName, token) {
+      const totalBytes = Number(response.headers.get('content-length'));
+      if (!response.body || !Number.isFinite(totalBytes) || totalBytes <= 0) {
+        setStatus(`Fetching ${fileName}…`, true);
+        return response.text();
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let receivedBytes = 0;
+      let lastPercent = 0;
+      let text = '';
+
+      setStatus(`Fetching ${fileName}: 0%`, true);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (token !== loadSerial) {
+          await reader.cancel().catch(() => {});
+          return '';
+        }
+
+        receivedBytes += value.byteLength;
+        text += decoder.decode(value, { stream: true });
+        const percent = Math.min(100, Math.floor((receivedBytes / totalBytes) * 100));
+        if (percent !== lastPercent) {
+          lastPercent = percent;
+          setStatus(`Fetching ${fileName}: ${percent}%`, true);
+        }
+      }
+
+      text += decoder.decode();
+      setStatus(`Fetching ${fileName}: 100%`, true);
+      return text;
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      const isWRL = /\.(wrl|vrml)$/i.test(file.name) || file.type.includes('vrml') || file.type.startsWith('text/');
+      if (!isWRL) {
+        setStatus(`The selected file does not look like a .wrl or .vrml file: ${file.name}`, false, true);
+        return;
+      }
+      const token = ++loadSerial;
+      setLoadingState(true);
+      try {
+        setStatus(`Reading ${file.name}…`, true);
+        const text = await file.text();
+        if (token !== loadSerial) return;
+        await loadVRMLText(text, file.name, './', { token });
+      } catch (error) {
+        console.error(error);
+        if (token !== loadSerial) return;
+        setGalleryLoaded('');
+        setLoadingState(false);
+        setStatus(`Could not read ${file.name}: ${error?.message || error}`, false, true);
+      }
+    }
+
+    function clearScene() {
+      loadSerial += 1;
+      cancelCameraSlide();
+      setGalleryLoaded('');
+      if (model) {
+        restoreOriginalMaterials();
+        scene.remove(model);
+        disposeModel(model);
+        disposePlainMaterials();
+      }
+      model = null;
+      modelMeta = null;
+      savedMaterials = [];
+      vrmlBackgroundMeshes = [];
+          materialAssignments = [];
+          lastStats = null;
+          activeSceneName = '';
+          activePOVViewpointFOV = null;
+      fitBtn.disabled = true;
+      viewpointBtn.disabled = true;
+      shotBtn.disabled = true;
+      scene.background = defaultBackground;
+      scene.fog = null;
+          camera.fov = DEFAULT_CAMERA_FOV;
+      camera.position.set(6, 4, 9);
+      camera.near = 0.01;
+      camera.far = 10000;
+      camera.updateProjectionMatrix();
+      controls.target.set(0, 0, 0);
+      controls.update();
+      keyboardMoveScale = 1;
+      grid.position.y = 0;
+      grid.scale.setScalar(1);
+      axes.position.set(0, 0, 0);
+      shadowCatcher.visible = false;
+      shadowCatcher.receiveShadow = false;
+      updateShadowSettings({ refit: false, refreshMap: false });
+      setHUDCamera('POV camera');
+      updateCameraHUD();
+      statsEl.innerHTML = `
+        <div class="stat file-stat"><span>File</span><strong>None loaded</strong></div>
+        <div class="stat"><span>Meshes</span><strong>—</strong></div>
+        <div class="stat"><span>Triangles</span><strong>—</strong></div>
+        <div class="stat"><span>Vertices</span><strong>—</strong></div>
+        <div class="stat"><span>Bounds</span><strong>—</strong></div>
+      `;
+      setLoadingState(false);
+      setStatus('Scene reset. Choose a .wrl file to begin.');
+    }
+
+    function saveScreenshot() {
+      if (!model) {
+        setStatus('Load a .wrl file before taking a screenshot.', false, true);
+        return;
+      }
+      const link = document.createElement('a');
+      const name = lastStats?.fileName ? lastStats.fileName.replace(/\.wrl$/i, '') : 'vrml-viewer';
+      link.download = `${name}.png`;
+      link.href = captureGalleryDataURL();
+      link.click();
+    }
+
+    function clampByte(value) {
+      return Math.round(THREE.MathUtils.clamp(value, 0, 255));
+    }
+
+    function displayAdjustedDataURL(sourceCanvas) {
+      const gamma = currentGamma();
+      const desaturation = currentDesaturation();
+      const contrast = currentContrast();
+      const hasGamma = Math.abs(gamma - 1) > 0.001;
+      const hasDesaturation = desaturation > 0.001;
+      const hasContrast = Math.abs(contrast - 1) > 0.001;
+      if (!hasGamma && !hasDesaturation && !hasContrast) {
+        return sourceCanvas.toDataURL('image/png');
+      }
+
+      const outputCanvas = document.createElement('canvas');
+      outputCanvas.width = sourceCanvas.width;
+      outputCanvas.height = sourceCanvas.height;
+      const context = outputCanvas.getContext('2d', { willReadFrequently: true });
+      if (!context) {
+        return sourceCanvas.toDataURL('image/png');
+      }
+      context.drawImage(sourceCanvas, 0, 0);
+
+      const image = context.getImageData(0, 0, outputCanvas.width, outputCanvas.height);
+      const data = image.data;
+      const exponent = 1 / gamma;
+      const saturation = 1 - desaturation;
+      for (let i = 0; i < data.length; i += 4) {
+        let r = data[i];
+        let g = data[i + 1];
+        let b = data[i + 2];
+        if (hasGamma) {
+          r = 255 * Math.pow(r / 255, exponent);
+          g = 255 * Math.pow(g / 255, exponent);
+          b = 255 * Math.pow(b / 255, exponent);
+        }
+        if (hasDesaturation) {
+          const luma = (r * 0.2126) + (g * 0.7152) + (b * 0.0722);
+          r = luma + ((r - luma) * saturation);
+          g = luma + ((g - luma) * saturation);
+          b = luma + ((b - luma) * saturation);
+        }
+        if (hasContrast) {
+          r = ((r / 255 - 0.5) * contrast + 0.5) * 255;
+          g = ((g / 255 - 0.5) * contrast + 0.5) * 255;
+          b = ((b / 255 - 0.5) * contrast + 0.5) * 255;
+        }
+        data[i] = clampByte(r);
+        data[i + 1] = clampByte(g);
+        data[i + 2] = clampByte(b);
+      }
+      context.putImageData(image, 0, 0);
+      return outputCanvas.toDataURL('image/png');
+    }
+
+    function setGalleryLoaded(fileName = '') {
+      window.__galleryLoaded = Boolean(fileName);
+      window.__galleryActiveScene = fileName;
+    }
+
+    function renderCurrentFrame() {
+      renderer.render(scene, camera);
+    }
+
+    function captureGalleryDataURL() {
+      resize();
+      controls.update();
+      updateCameraHUD();
+      updateCameraHeadlight();
+      if (hasActiveShadows()) markShadowMapDirty();
+      renderCurrentFrame();
+      return displayAdjustedDataURL(renderer.domElement);
+    }
+
+    window.__galleryLoaded = false;
+    window.__galleryActiveScene = '';
+    window.__galleryCaptureDataURL = captureGalleryDataURL;
+
+    function setAntialiasing(enabled) {
+      const previousTarget = controls.target.clone();
+      const previousMinDistance = controls.minDistance;
+      const previousMaxDistance = controls.maxDistance;
+      const previousAutoRotate = controls.autoRotate;
+      const nextCanvas = document.createElement('canvas');
+      nextCanvas.id = 'viewer';
+
+      controls.dispose();
+      disposeShadowMap(keyLight);
+      renderer.dispose();
+      renderer.forceContextLoss?.();
+      canvas.replaceWith(nextCanvas);
+
+      canvas = nextCanvas;
+      renderer = createRenderer(canvas, enabled);
+      updateShadowSettings({ refit: false, refreshMap: true });
+      updateGamma();
+      updateDesaturation();
+      updateContrast();
+      controls = createControls(renderer.domElement);
+      controls.target.copy(previousTarget);
+      controls.minDistance = previousMinDistance;
+      controls.maxDistance = previousMaxDistance;
+      controls.autoRotate = previousAutoRotate;
+      controls.update();
+      updateCameraHUD();
+      updateCameraHeadlight();
+      requestAnimationFrame(resize);
+    }
+
+    sceneSearch.addEventListener('input', () => renderSceneOptions());
+    sceneSelect.addEventListener('click', (event) => {
+      if (isSceneListDisabled()) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const option = target?.closest('.scene-option');
+      if (!option || !sceneSelect.contains(option)) return;
+      setSelectedScene(option.dataset.fileName);
+    });
+    sceneSelect.addEventListener('dblclick', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest('.scene-option')) return;
+      loadSelectedScene();
+    });
+    sceneSelect.addEventListener('keydown', (event) => {
+      if (isSceneListDisabled()) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        loadSelectedScene();
+        return;
+      }
+      if (!filteredScenes.length) return;
+      const currentIndex = selectedSceneIndex >= 0 ? selectedSceneIndex : 0;
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSelectedScene(filteredScenes[Math.max(0, currentIndex - 1)].fileName);
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSelectedScene(filteredScenes[Math.min(filteredScenes.length - 1, currentIndex + 1)].fileName);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        setSelectedScene(filteredScenes[0].fileName);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        setSelectedScene(filteredScenes.at(-1).fileName);
+      }
+    });
+    loadSceneBtn.addEventListener('click', loadSelectedScene);
+    prevSceneBtn.addEventListener('click', () => stepScene(-1));
+    nextSceneBtn.addEventListener('click', () => stepScene(1));
+    randomSceneBtn.addEventListener('click', loadRandomScene);
+    previewImageBtn.addEventListener('click', openPreviewImage);
+    closeImageBtn.addEventListener('click', closePreviewImage);
+    imageViewer.addEventListener('click', closePreviewImage);
+    displayProfileSelect.addEventListener('change', () => {
+      setDisplayProfile(displayProfileSelect.value, {
+        applyDefaults: true,
+        refreshEnvironment: true,
+        announce: true
+      });
+    });
+    panelToggleBtn.addEventListener('click', () => {
+      setPanelHidden(!app.classList.contains('panel-hidden'));
+    });
+
+    fileInput.addEventListener('change', (event) => {
+      loadFile(event.target.files?.[0]);
+      event.target.value = '';
+    });
+
+    dropzone.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+
+    dropzone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      dropzone.classList.remove('dragover');
+      const file = event.dataTransfer.files?.[0];
+      loadFile(file);
+    });
+
+    fitBtn.addEventListener('click', fitModel);
+    viewpointBtn.addEventListener('click', applyVRMLViewpoint);
+    resetBtn.addEventListener('click', clearScene);
+    shotBtn.addEventListener('click', saveScreenshot);
+    wireToggle.addEventListener('change', () => setWireframe(wireToggle.checked));
+    shadingToggle.addEventListener('change', () => setSoftShading(shadingToggle.checked));
+    shadeToggle.addEventListener('change', () => setPlainShaded(shadeToggle.checked));
+    antialiasToggle.addEventListener('change', () => setAntialiasing(antialiasToggle.checked));
+    shadowToggle.addEventListener('change', () => updateShadowSettings());
+    shadowQualitySlider.addEventListener('input', () => updateShadowSettings());
+    lightingSlider.addEventListener('input', updateLightingScale);
+    gammaSlider.addEventListener('input', updateGamma);
+    desaturationSlider.addEventListener('input', updateDesaturation);
+    contrastSlider.addEventListener('input', updateContrast);
+    gridToggle.addEventListener('change', () => { grid.visible = gridToggle.checked; });
+    axesToggle.addEventListener('change', () => { axes.visible = axesToggle.checked; });
+    bgToggle.addEventListener('change', updateEnvironment);
+    fogToggle.addEventListener('change', updateEnvironment);
+    fogSlider.addEventListener('input', updateFogFade);
+    autoToggle.addEventListener('change', () => { controls.autoRotate = autoToggle.checked; });
+    sensitivitySlider.addEventListener('input', updateMovementSensitivity);
+    for (const button of touchButtons) {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        triggerMovementControl(button.dataset.key);
+      });
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    }
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !imageViewer.classList.contains('hidden')) {
+        closePreviewImage();
+      }
+    });
+    populateDisplayProfileControl();
+    updateAssetSummary();
+    renderSceneOptions(false, INITIAL_SAMPLE_FILE);
+    refreshGeneratedSceneSizes();
+    updateMovementSensitivity();
+    updateFogFade();
+    updateLightingScale();
+    updateShadowSettings({ refit: false, refreshMap: false });
+    updateGamma();
+    updateDesaturation();
+    updateContrast();
+    setPanelHidden(true);
+
+    function resize() {
+      const width = Math.max(1, canvas.clientWidth);
+      const height = Math.max(1, canvas.clientHeight);
+      const needResize = canvas.width !== Math.round(width * renderer.getPixelRatio()) ||
+        canvas.height !== Math.round(height * renderer.getPixelRatio());
+      if (needResize) {
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        refreshActivePOVViewpointFOV();
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      resize();
+      applyCameraSlide();
+      applyCameraTurn();
+      controls.update();
+      updateCameraHUD();
+      updateCameraHeadlight();
+      renderCurrentFrame();
+    }
+
+    animate();
+    if (INITIAL_SAMPLE_FILE) {
+      if (scenesByName.has(INITIAL_SAMPLE_FILE)) setSelectedScene(INITIAL_SAMPLE_FILE);
+      loadSample(INITIAL_SAMPLE_FILE);
+    } else {
+      setStatus('No .wrl scenes were found. Use the file picker to load one.', false, true);
+    }
+  </script>
+</body>
+</html>
